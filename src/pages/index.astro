@@ -1,16 +1,118 @@
 ---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import BoardDiagram from '../components/BoardDiagram.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+import { LESSONS, CORRECTIONS } from '../data/curriculum';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<LessonLayout lessonId="overview">
+  <div class="callout callout-danger">
+    <div class="callout-title">⚠ 维修安全第一准则：分清“热地”与“冷地”</div>
+    <p style="margin:0;font-size:14px;">
+      本板为<strong>小功率隔离型反激式（Flyback）AC-DC 开关电源</strong>。以<strong>高频变压器（MKB28-838）</strong>、<strong>光耦（PC817）</strong>和<strong>蓝色 Y 安规电容</strong>为界：
+      上方初级侧直接连接 220V 市电整流后的 <code>~310VDC</code>（称为<strong>热地 Hot Ground</strong>，触摸会触电）；
+      下方次级侧与市电完全电气隔离（称为<strong>冷地 Cold Ground</strong>，低压安全）。断电后测量大电容前，务必先确认安全放电！
+    </p>
+  </div>
+
+  <BoardDiagram />
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>⚡</span>整体能量转换路径（6 大知识点专页导览）</h2>
+      <span class="badge badge-cyan">每技术知识点 1 个独立交互专页</span>
+    </div>
+
+    <p style="color:var(--text-secondary);margin-top:0;">
+      主能量流为：<code>220VAC 输入</code> → <code>EMI 滤波</code> → <code>桥式整流滤波 (~310VDC)</code> → <code>高频反激变换 (ICE2A265 + MKB28-838)</code> → <code>次级整流 CLC 滤波</code> → <code>TL431 + 光耦闭环反馈</code>。点击任意卡片直达该知识点实验页：
+    </p>
+
+    <div class="grid-3">
+      {
+        LESSONS.filter((l) => l.step > 0).map((lesson) => (
+          <a
+            href={lesson.href}
+            class="card-sub"
+            style="display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;color:inherit;transition:border-color .15s;"
+          >
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span class="badge badge-cyan mono">第 {lesson.step} 页</span>
+                <span
+                  class={`badge ${
+                    lesson.zone === 'hot'
+                      ? 'badge-hot'
+                      : lesson.zone === 'cold'
+                      ? 'badge-cold'
+                      : lesson.zone === 'isolation'
+                      ? 'badge-iso'
+                      : 'badge-amber'
+                  }`}
+                >
+                  {lesson.zoneLabel}
+                </span>
+              </div>
+              <h3 style="margin:0 0 6px;color:var(--text-primary);">{lesson.title}</h3>
+              <p style="margin:0 0 10px;font-size:13px;color:var(--text-secondary);">
+                {lesson.subtitle}
+              </p>
+            </div>
+            <div style="font-size:12px;color:var(--accent-cyan);font-weight:600;">
+              关键：{lesson.components.slice(0, 3).join(' · ')} →
+            </div>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🛠</span>原始笔记纠偏与技术精准化对照表</h2>
+      <span class="badge badge-amber">已按工程实况修正 5 处细节</span>
+    </div>
+    <p style="color:var(--text-secondary);margin-top:0;font-size:14px;">
+      在开关电源维修中，细节概念的偏差往往导致误判甚至二次炸管。下表汇总了对常见笔记表述的精确修正与维修影响：
+    </p>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width:18%;">知识点</th>
+            <th style="width:24%;">原表述 / 常见误区</th>
+            <th style="width:32%;">精准工程原理（已修正）</th>
+            <th style="width:26%;">维修实操影响</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            CORRECTIONS.map((item) => (
+              <tr>
+                <td>
+                  <a href={item.linkHref} style="font-weight:700;">
+                    {item.topic}
+                  </a>
+                </td>
+                <td style="color:#fcd34d;font-size:13px;">{item.originalNote}</td>
+                <td style="color:var(--text-primary);font-size:13px;">{item.correctedFact}</td>
+                <td style="color:var(--text-secondary);font-size:13px;">{item.repairImpact}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <QuizCheck
+    lessonId="overview"
+    question="在维修这块反激式开关电源板时，以下关于“热地”与“冷地”隔离边界的判断，哪一项是正确的？"
+    options={[
+      { label: '400V 大电解电容负极与次级白色 DC 插座负极是相通的，可共用一根黑表笔接地线', isCorrect: false },
+      { label: '高频变压器 MKB28-838、光耦 PC817 与 Y 安规电容跨越隔离带；初级“热地”与次级“冷地”完全电气隔离', isCorrect: true },
+      { label: '只要拔掉插头，400V 大电容会瞬间归零，无需放电即可直接测量或焊锡', isCorrect: false },
+      { label: 'ICE2A265 芯片处于次级冷地区，可以用手直接触摸其引脚测温', isCorrect: false },
+    ]}
+    explanation="正确！初级 400V 大电容负极和 ICE2A265 的 GND 均属于带市电电位的“热地”，而白色 DC 插座负极属于隔离后的“冷地”；两者通过变压器、光耦和 Y 电容隔离，断电后 400V 电容仍可能保持 300V 以上残压，测量前需先放电。"
+  />
+</LessonLayout>

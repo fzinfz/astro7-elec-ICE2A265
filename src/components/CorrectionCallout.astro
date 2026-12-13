@@ -1,0 +1,25 @@
+---
+interface Props {
+  title: string;
+  wrongNote?: string;
+}
+
+const { title, wrongNote } = Astro.props;
+---
+
+<div class="callout callout-correction">
+  <div class="callout-title">
+    <span>🛠 原理勘误与精细修正：</span>
+    <span>{title}</span>
+  </div>
+  {
+    wrongNote && (
+      <div style="font-size:13px;color:#fcd34d;margin-bottom:6px;opacity:0.9;">
+        <strong>常见误区 / 原笔记表述：</strong>{wrongNote}
+      </div>
+    )
+  }
+  <div style="font-size:14px;color:var(--text-primary);">
+    <slot />
+  </div>
+</div>

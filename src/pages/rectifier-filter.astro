@@ -1,0 +1,379 @@
+---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import CorrectionCallout from '../components/CorrectionCallout.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+---
+
+<LessonLayout lessonId="rectifier">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔌</span>1. 全波桥式整流与 ~310VDC 形成原理</h2>
+      <span class="badge badge-hot">初级高压直流母线</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="card-sub">
+        <h4>为什么 220V 交流整流后变成约 310V 直流？</h4>
+        <p style="font-size:14px;color:var(--text-secondary);margin:0 0 10px;">
+          家用市电 <code>220VAC</code> 指的是<strong>有效值（RMS）</strong>，其正弦波峰值电压为：
+        </p>
+        <div class="metric-box" style="margin-bottom:10px;">
+          <div class="metric-value">220V × √2 ≈ 311.1 VDC</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">
+            扣除整流桥两只二极管导通压降（约 1.4V），空载实际测量约 308V–315V
+          </div>
+        </div>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          图中黑色 4 脚整流桥内部封装了 4 只整流二极管：正半周和负半周交替导通，将正弦交流电翻转为<strong>100Hz 单向脉动直流</strong>，再由旁边银顶 400V/450V 大容量电解电容在波峰充电、波谷放电，将直流母线平滑在约 310V（带载时因电容放电产生纹波，平均电压略降至 285V–305V）。
+        </p>
+      </div>
+
+      <div class="card-sub">
+        <h4>为什么 400V+ 电解电容容值与耐压如此关键？</h4>
+        <ul style="padding-left:18px;margin:0;color:var(--text-secondary);font-size:13.5px;">
+          <li style="margin-bottom:8px;">
+            <strong>耐压必须 ≥ 400V（常见 400V / 450V）：</strong>市电波动到 250VAC 时峰值可达 <code>354V</code>，再叠加电网浪涌，350V 耐压电容极易鼓包爆浆。
+          </li>
+          <li style="margin-bottom:8px;">
+            <strong>容量经验值（1–2 μF / W）：</strong>小功率反激电源（如 12W–24W）主电容多为 <code>22μF~47μF / 400V</code>。若电容干涸失容，100Hz 谷底电压会跌破 200V，引起后级输出纹波巨大或反复重启。
+          </li>
+          <li>
+            <strong>空载电压略高的真正原因：</strong>空载时后级几乎不消耗电容电荷，电容长期保持在交流峰值电压（若电网实际偏高至 230VAC，空载母线可达 <code>325VDC</code>）。
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <CorrectionCallout
+    title="维修必须执行大电容安全放电，严禁螺丝刀直接短接！"
+    wrongNote="实操常被忽略：断电后直接手摸主板背面或用金属镊子/螺丝刀短接大电容两脚放电。"
+  >
+    <p style="margin:0;">
+      若电源因保险丝烧断或 ICE2A265 停止起振而没有消耗电容电荷，<strong>断电数分钟后大电容两端仍残留 300V 左右高压！</strong>用螺丝刀直接短接会产生刺眼电弧、熔毁焊盘甚至损坏电容内部箔片。标准做法是使用 <strong>1kΩ–2kΩ / 5W 水泥电阻</strong>或 <strong>220V 白炽灯泡</strong>跨接在电容正负极放电 3–5 秒，再用万用表直流电压档确认低于 10V 后再动手检修。
+    </p>
+  </CorrectionCallout>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>📈</span>交互实验 1：桥式整流与 310V 滤波示波器仿真</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn active" id="rectOkBtn">正常全波整流</button>
+        <button type="button" class="btn btn-danger" id="rectHalfBtn">故障：单臂开路(半波)</button>
+        <button type="button" class="btn btn-danger" id="rectDryCapBtn">故障：大电容失容(2μF)</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-group">
+        <label>
+          <span>市电输入有效值 (VAC)</span>
+          <strong class="mono" id="vacLabel">220 V</strong>
+        </label>
+        <input type="range" id="vacSlider" min="175" max="250" value="220" step="1" />
+      </div>
+      <div class="control-group">
+        <label>
+          <span>主滤波电容容量 (μF)</span>
+          <strong class="mono" id="capLabel">47 μF</strong>
+        </label>
+        <input type="range" id="capSlider" min="10" max="100" value="47" step="1" />
+      </div>
+      <div class="control-group">
+        <label>
+          <span>后级等效负载功率 (W)</span>
+          <strong class="mono" id="loadLabel">18 W</strong>
+        </label>
+        <input type="range" id="loadSlider" min="0" max="40" value="18" step="1" />
+      </div>
+    </div>
+
+    <div class="scope-screen">
+      <canvas id="rectScope" class="scope-canvas" width="900" height="270"></canvas>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-label">交流理论峰值</div>
+        <div class="metric-value" id="mPeak">311.1 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">滤波后平均直流</div>
+        <div class="metric-value ok" id="mAvg">297.4 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">纹波峰峰值 ΔVpp</div>
+        <div class="metric-value" id="mRipple">26.8 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">纹波谷底最低电压</div>
+        <div class="metric-value" id="mMin">284.0 V</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🧪</span>交互实验 2：4 脚整流桥二极管档在线/离线判别仪</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn active" id="bdModeGood">正常整流桥</button>
+        <button type="button" class="btn btn-danger" id="bdModeShort">故障：内部一臂击穿短路</button>
+      </div>
+    </div>
+    <p style="font-size:13.5px;color:var(--text-secondary);margin-top:0;">
+      把万用表拨到<strong>二极管档</strong>，点击下方任意组合按钮模拟红黑表笔测量整流桥 4 个引脚（<code>+</code>、<code>~1</code>、<code>~2</code>、<code>-</code>）：
+    </p>
+
+    <div class="grid-2" style="align-items:center;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;" id="bdProbeButtons">
+        <button type="button" class="btn" data-pair="ac1-pos">红表笔 ~1 / 黑表笔 +</button>
+        <button type="button" class="btn" data-pair="pos-ac1">红表笔 + / 黑表笔 ~1</button>
+        <button type="button" class="btn" data-pair="neg-ac1">红表笔 - / 黑表笔 ~1</button>
+        <button type="button" class="btn" data-pair="neg-ac2">红表笔 - / 黑表笔 ~2</button>
+        <button type="button" class="btn" data-pair="neg-pos">红表笔 - / 黑表笔 +</button>
+        <button type="button" class="btn" data-pair="pos-neg">红表笔 + / 黑表笔 -</button>
+        <button type="button" class="btn" data-pair="ac1-ac2">红表笔 ~1 / 黑表笔 ~2</button>
+      </div>
+
+      <div class="metric-box" style="padding:16px;border-color:rgba(34,211,238,0.4);">
+        <div class="metric-label">数字万用表（二极管档）读数</div>
+        <div class="metric-value" id="dmmReading" style="font-size:28px;">0.528 V</div>
+        <div id="dmmExplain" style="font-size:13px;color:var(--text-secondary);margin-top:6px;">
+          红接 ~1、黑接 +：测得内部单只整流二极管正向导通压降（约 0.45V–0.65V 属正常）。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <QuizCheck
+    lessonId="rectifier"
+    question="测量一块通电后次级输出电压偏低、且纹波极大的开关电源板，用万用表测得 400V 大电解电容两端直流电压只有约 215V（市电正常 220V）。最可能损坏的器件是？"
+    options={[
+      { label: '输出端 TL431 基准源击穿', isCorrect: false },
+      { label: '主滤波电解电容失容/干涸，或整流桥出现单臂开路变成半波整流', isCorrect: true },
+      { label: '蓝色 Y 安规电容容量增大', isCorrect: false },
+      { label: 'ICE2A265 第 8 脚 N.C. 虚焊', isCorrect: false },
+    ]}
+    explanation="正常 220VAC 全波整流+电容滤波后母线电压应在 290V–315V 左右。若跌至 215V 附近，典型原因是主滤波电解电容干涸失容（无法维持谷底电压）或整流桥少了一半波峰（半波整流，均值接近 220×0.45≈99V 再稍有滤波）。"
+  />
+</LessonLayout>
+
+<script is:inline>
+  (function () {
+    // 1. Oscilloscope simulator
+    const canvas = document.getElementById('rectScope');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      const vacSlider = document.getElementById('vacSlider');
+      const capSlider = document.getElementById('capSlider');
+      const loadSlider = document.getElementById('loadSlider');
+
+      const vacLabel = document.getElementById('vacLabel');
+      const capLabel = document.getElementById('capLabel');
+      const loadLabel = document.getElementById('loadLabel');
+
+      const mPeak = document.getElementById('mPeak');
+      const mAvg = document.getElementById('mAvg');
+      const mRipple = document.getElementById('mRipple');
+      const mMin = document.getElementById('mMin');
+
+      const okBtn = document.getElementById('rectOkBtn');
+      const halfBtn = document.getElementById('rectHalfBtn');
+      const dryBtn = document.getElementById('rectDryCapBtn');
+
+      let fault = 'ok'; // ok | half | dry
+      let animPhase = 0;
+
+      function setFault(next) {
+        fault = next;
+        [okBtn, halfBtn, dryBtn].forEach((b) => b && b.classList.remove('active'));
+        if (next === 'ok' && okBtn) okBtn.classList.add('active');
+        if (next === 'half' && halfBtn) halfBtn.classList.add('active');
+        if (next === 'dry' && dryBtn) dryBtn.classList.add('active');
+      }
+
+      if (okBtn) okBtn.addEventListener('click', () => setFault('ok'));
+      if (halfBtn) halfBtn.addEventListener('click', () => setFault('half'));
+      if (dryBtn) dryBtn.addEventListener('click', () => setFault('dry'));
+
+      function computeFilteredTrace(vac, capUf, loadW, samples) {
+        const vPeak = Math.max(0, vac * Math.SQRT2 - 1.4);
+        const effCap = fault === 'dry' ? 2e-6 : capUf * 1e-6;
+        const dt = (0.04 / samples); // 2 full 50Hz cycles = 40ms
+        let vCap = vPeak * 0.9;
+        const out = [];
+        const rawPulse = [];
+
+        // Warm up 2 cycles for steady state
+        for (let pass = 0; pass < 3; pass++) {
+          for (let i = 0; i < samples; i++) {
+            const t = (i / samples) * 0.04;
+            const sine = Math.sin(2 * Math.PI * 50 * t);
+            const rect = fault === 'half' ? Math.max(0, sine) * vPeak : Math.abs(sine) * vPeak;
+
+            if (rect > vCap) {
+              vCap = rect;
+            } else if (loadW > 0 && vCap > 20) {
+              const iLoad = loadW / vCap;
+              vCap = Math.max(0, vCap - (iLoad / effCap) * dt);
+            }
+
+            if (pass === 2) {
+              out.push(vCap);
+              rawPulse.push(rect);
+            }
+          }
+        }
+        return { vPeak, out, rawPulse };
+      }
+
+      function renderScope() {
+        const vac = Number(vacSlider.value);
+        const cap = Number(capSlider.value);
+        const load = Number(loadSlider.value);
+
+        vacLabel.textContent = vac + ' V';
+        capLabel.textContent = (fault === 'dry' ? '2 (故障)' : cap) + ' μF';
+        loadLabel.textContent = load + ' W';
+
+        const samples = 360;
+        const { vPeak, out, rawPulse } = computeFilteredTrace(vac, cap, load, samples);
+        const minV = Math.min(...out);
+        const maxV = Math.max(...out);
+        const avgV = out.reduce((a, b) => a + b, 0) / out.length;
+        const ripple = maxV - minV;
+
+        mPeak.textContent = (vac * Math.SQRT2).toFixed(1) + ' V';
+        mAvg.textContent = avgV.toFixed(1) + ' V';
+        mAvg.className = avgV < 230 ? 'metric-value danger' : 'metric-value ok';
+        mRipple.textContent = ripple.toFixed(1) + ' V';
+        mRipple.className = ripple > 55 ? 'metric-value danger' : ripple > 30 ? 'metric-value warn' : 'metric-value';
+        mMin.textContent = minV.toFixed(1) + ' V';
+        mMin.className = minV < 200 ? 'metric-value danger' : 'metric-value';
+
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Grid
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 45) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 45) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        const scaleY = (v) => h - 22 - (v / 390) * (h - 46);
+
+        // Zero reference
+        ctx.strokeStyle = 'rgba(148,163,184,0.3)';
+        ctx.beginPath();
+        ctx.moveTo(0, scaleY(0));
+        ctx.lineTo(w, scaleY(0));
+        ctx.stroke();
+
+        // Pulsating DC before cap (dimmed)
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < samples; i++) {
+          const idx = (i + Math.floor(animPhase)) % samples;
+          const x = (i / (samples - 1)) * w;
+          const y = scaleY(rawPulse[idx]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Filtered DC trace
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i < samples; i++) {
+          const idx = (i + Math.floor(animPhase)) % samples;
+          const x = (i / (samples - 1)) * w;
+          const y = scaleY(out[idx]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        ctx.font = '12px monospace';
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText('橙线: 整流桥输出脉动直流 (无电容时)', 16, 22);
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillText('青线: 大电解电容滤波后母线电压 (~310VDC)', 16, 42);
+
+        animPhase = (animPhase + 1.2) % samples;
+        requestAnimationFrame(renderScope);
+      }
+
+      renderScope();
+    }
+
+    // 2. Bridge diode mode tester
+    let bdFault = false;
+    let currentPair = 'ac1-pos';
+    const dmmReading = document.getElementById('dmmReading');
+    const dmmExplain = document.getElementById('dmmExplain');
+    const bdGoodBtn = document.getElementById('bdModeGood');
+    const bdShortBtn = document.getElementById('bdModeShort');
+    const probeBtns = document.querySelectorAll('#bdProbeButtons button');
+
+    const READINGS = {
+      good: {
+        'ac1-pos': ['0.528 V', '红接 ~1、黑接 +：正向测内部单只二极管（0.45–0.65V 正常）。'],
+        'pos-ac1': ['OL (无穷大)', '红接 +、黑接 ~1：反向截止应显示 OL（若导通则该臂击穿）。'],
+        'neg-ac1': ['0.531 V', '红接 -、黑接 ~1：测得负极到交流脚的一只正向二极管（正常）。'],
+        'neg-ac2': ['0.529 V', '红接 -、黑接 ~2：测得负极到交流脚2的一只正向二极管（正常）。'],
+        'neg-pos': ['1.056 V', '红接 -、黑接 +：相当于两只二极管串联导通，压降约 1.0–1.2V（在线测量时电容可能先充电后稳定）。'],
+        'pos-neg': ['OL (无穷大)', '红接 +、黑接 -：反向全截止，若蜂鸣器长响说明桥堆或后级芯片短路！'],
+        'ac1-ac2': ['OL (无穷大)', '两交流输入脚之间正反测均应为 OL，不能导通。'],
+      },
+      short: {
+        'ac1-pos': ['0.002 V ⚡', '报警蜂鸣！内部 ~1 到 + 之间二极管已击穿短路，上电必烧保险丝！'],
+        'pos-ac1': ['0.002 V ⚡', '正反均 0.002V 短路，确认该整流臂彻底击穿损坏。'],
+        'neg-ac1': ['0.531 V', '该臂尚好，但整流桥属于一体封装，必须整颗更换。'],
+        'neg-ac2': ['0.529 V', '该臂尚好，但整体桥堆已失效。'],
+        'neg-pos': ['0.528 V', '异常！原本两管串联应约 1.05V，现因一臂短路变成单管压降 0.53V。'],
+        'pos-neg': ['OL (无穷大)', '单臂短路时 +/- 反向仍可能未完全直通，所以不能只测 +/- 一组就放过整流桥！'],
+        'ac1-ac2': ['OL (无穷大)', '只有一臂击穿时两交流脚间仍为 OL，所以逐臂排查 4 只管非常必要。'],
+      },
+    };
+
+    function updateDmm() {
+      const table = bdFault ? READINGS.short : READINGS.good;
+      const [val, exp] = table[currentPair] || ['OL', ''];
+      if (dmmReading) {
+        dmmReading.textContent = val;
+        dmmReading.className = val.includes('⚡') ? 'metric-value danger' : 'metric-value';
+      }
+      if (dmmExplain) dmmExplain.textContent = exp;
+      probeBtns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-pair') === currentPair));
+    }
+
+    probeBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        currentPair = b.getAttribute('data-pair') || 'ac1-pos';
+        updateDmm();
+      });
+    });
+    if (bdGoodBtn && bdShortBtn) {
+      bdGoodBtn.addEventListener('click', () => {
+        bdFault = false;
+        bdGoodBtn.classList.add('active');
+        bdShortBtn.classList.remove('active');
+        updateDmm();
+      });
+      bdShortBtn.addEventListener('click', () => {
+        bdFault = true;
+        bdShortBtn.classList.add('active');
+        bdGoodBtn.classList.remove('active');
+        updateDmm();
+      });
+    }
+    updateDmm();
+  })();
+</script>

@@ -1,0 +1,307 @@
+---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import CorrectionCallout from '../components/CorrectionCallout.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+---
+
+<LessonLayout lessonId="secondary">
+  <CorrectionCallout
+    title="必须分清：肖特基二极管 ≠ 快恢复二极管！且次级常见 CLC（π 型）滤波"
+    wrongNote="原文：'黑色散热片上的肖特基二极管（快恢复，用于次级整流）' 及 '再经电解电容（及电感）LC滤波'"
+  >
+    <p style="margin:0 0 8px;">
+      工程维修中把“肖特基”和“快恢复”混为一谈非常危险，它们是<strong>器件物理结构完全不同</strong>的两类二极管：
+    </p>
+    <ul style="margin:0;padding-left:18px;">
+      <li>
+        <strong>肖特基二极管（Schottky，如 MBR20100、SB560）：</strong>金属-半导体势垒结构，<strong>没有少子存储效应</strong>，几乎零反向恢复时间，正向导通压降极低（<code>0.3V–0.55V</code>），但耐压较低（多在 <code>40V–200V</code>），专为 <strong>5V / 12V / 24V 低压大电流次级整流</strong>设计，大幅降低散热片发热。
+      </li>
+      <li>
+        <strong>快恢复二极管（Fast Recovery，如 FR107、HER208）：</strong>PN 结掺杂加快复合，耐压极高（<code>200V–1000V</code>），但正向压降较高（<code>0.9V–1.3V</code>）且仍有几十 ns 反向恢复时间，主要用于初级 RCD 吸收、辅助绕组或高压输出。
+      </li>
+      <li>
+        <strong>次级滤波结构：</strong>多数小功率开关电源次级为 <code>C1(主滤波电解) — L(棒状小电感) — C2(后级电解)</code> 构成的 <strong>CLC π 型滤波</strong>，比单级 LC 能更彻底抑制 100kHz 开关尖峰纹波。
+      </li>
+    </ul>
+  </CorrectionCallout>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>⚖️</span>三类二极管高频整流特性对比表</h2>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>器件类型</th>
+            <th>典型型号</th>
+            <th>正向压降 Vf</th>
+            <th>反向恢复时间 trr</th>
+            <th>耐压范围</th>
+            <th>在本板上的正确位置</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>肖特基二极管</strong></td>
+            <td><code>MBR20100CT</code> / <code>SB5100</code></td>
+            <td style="color:#34d399;font-weight:700;">0.35V – 0.55V</td>
+            <td>&lt; 10 ns（极快）</td>
+            <td>40V – 200V</td>
+            <td><strong>次级散热片低压输出整流</strong>（如 5V/12V/24V）</td>
+          </tr>
+          <tr>
+            <td><strong>快恢复 / 超快恢复</strong></td>
+            <td><code>FR107</code> / <code>UF4007</code> / <code>MUR460</code></td>
+            <td style="color:#fbbf24;">0.9V – 1.3V</td>
+            <td>35 – 250 ns</td>
+            <td>200V – 1000V</td>
+            <td><strong>初级 RCD 吸收、VCC 辅助绕组整流</strong>或 ≥48V 次级</td>
+          </tr>
+          <tr>
+            <td><strong>普通工频整流</strong></td>
+            <td><code>1N4007</code> / <code>1N5408</code></td>
+            <td>~1.0V</td>
+            <td style="color:#f87171;font-weight:700;">&gt; 2000 ns（极慢）</td>
+            <td>50V – 1000V</td>
+            <td>仅限 <strong>50Hz 工频整流桥</strong>，严禁用于 100kHz 高频段！</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔥</span>交互实验：100kHz 次级整流代换实验与 CLC 电容 ESR 老化仿真</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn active" id="diodeSchottkyBtn">肖特基 (MBR20100)</button>
+        <button type="button" class="btn" id="diodeFastBtn">快恢复 (HER204)</button>
+        <button type="button" class="btn btn-danger" id="diode1n4007Btn">误用普通管 (1N4007)</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-group">
+        <label>
+          <span>次级输出电流 (负载)</span>
+          <strong class="mono" id="secCurrentLabel">2.5 A</strong>
+        </label>
+        <input type="range" id="secCurrentSlider" min="0.2" max="5" value="2.5" step="0.1" />
+      </div>
+      <div class="control-group">
+        <label>
+          <span>次级电解电容老化度 (ESR 串联内阻)</span>
+          <strong class="mono" id="esrLabel">正常 (0.08 Ω)</strong>
+        </label>
+        <input type="range" id="esrSlider" min="0.05" max="1.6" value="0.08" step="0.05" />
+      </div>
+    </div>
+
+    <div class="scope-screen">
+      <canvas id="secScope" class="scope-canvas" width="900" height="270"></canvas>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-label">二极管导通发热损耗</div>
+        <div class="metric-value ok" id="diodeLossVal">1.13 W</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">100kHz 反向恢复状态</div>
+        <div class="metric-value ok" id="trrStatusVal">无尖峰拖尾</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">12V 输出纹波峰峰值</div>
+        <div class="metric-value ok" id="secRippleVal">48 mV</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">综合可靠性评估</div>
+        <div class="metric-value ok" id="secHealthVal">低温高效稳定</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔎</span>次级电解电容为何是“头号易损件”？</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card-sub">
+        <h4>高频大纹波电流 + 高温烘烤</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          本板次级那些蓝色/黑色电解电容（通常标有 <code>105℃</code> 高频低阻型），每秒要承受 10 万次脉冲充放电，且紧邻发热的黑色肖特基散热片。几年使用后电解液蒸发，容值下降、<strong>等效串联电阻（ESR）成倍升高</strong>，电容顶部防爆纹随之鼓起甚至漏液。
+        </p>
+      </div>
+      <div class="card-sub">
+        <h4>次级电容鼓包引起的典型故障现象</h4>
+        <ul style="padding-left:18px;margin:0;font-size:13.5px;color:var(--text-secondary);">
+          <li>空载用万用表测 12V 看似正常，一接负载电压瞬间跌落或反复重启。</li>
+          <li>伴随轻微高频“滋滋”声，或被供电设备出现花屏、死机。</li>
+          <li><strong>代换注意：</strong>必须换用<strong>高频低阻（Low ESR）105℃</strong>电解电容，耐压留足余量（12V 输出常用 16V/25V）。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <QuizCheck
+    lessonId="secondary"
+    question="维修一台 12V/3A 开关电源时，发现黑色散热片上的肖特基整流管击穿短路。以下代换思路正确的是？"
+    options={[
+      { label: '肖特基和普通整流管都是二极管，直接焊两只 1N4007 并联即可', isCorrect: false },
+      { label: '只要耐压足够，必须优先选用同级或更高电流/耐压的肖特基二极管（如 20A/100V），因为普通二极管在 100kHz 下会因反向恢复极慢而迅速过热炸裂', isCorrect: true },
+      { label: '次级滤波小电感坏了可以用一颗 100Ω 电阻替代，滤波效果一样', isCorrect: false },
+      { label: '次级鼓包的 1000μF/25V 电容可以换用耐压 10V 的普通 85℃ 电容，省空间', isCorrect: false },
+    ]}
+    explanation="正确！1N4007 在 100kHz 下因反向恢复时间过长会严重直通发烫炸裂；12V 输出不能用 10V 耐压电容；肖特基二极管兼具低压降与零少子恢复时间，是低压大电流次级整流的最佳选择。"
+  />
+</LessonLayout>
+
+<script is:inline>
+  (function () {
+    const canvas = document.getElementById('secScope');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const curSlider = document.getElementById('secCurrentSlider');
+    const esrSlider = document.getElementById('esrSlider');
+    const curLabel = document.getElementById('secCurrentLabel');
+    const esrLabel = document.getElementById('esrLabel');
+
+    const btnSch = document.getElementById('diodeSchottkyBtn');
+    const btnFast = document.getElementById('diodeFastBtn');
+    const btn4007 = document.getElementById('diode1n4007Btn');
+
+    const lossEl = document.getElementById('diodeLossVal');
+    const trrEl = document.getElementById('trrStatusVal');
+    const ripEl = document.getElementById('secRippleVal');
+    const healthEl = document.getElementById('secHealthVal');
+
+    let diodeType = 'schottky'; // schottky | fast | slow
+    let phase = 0;
+
+    function setDiode(t) {
+      diodeType = t;
+      [btnSch, btnFast, btn4007].forEach((b) => b && b.classList.remove('active'));
+      if (t === 'schottky' && btnSch) btnSch.classList.add('active');
+      if (t === 'fast' && btnFast) btnFast.classList.add('active');
+      if (t === 'slow' && btn4007) btn4007.classList.add('active');
+    }
+
+    if (btnSch) btnSch.addEventListener('click', () => setDiode('schottky'));
+    if (btnFast) btnFast.addEventListener('click', () => setDiode('fast'));
+    if (btn4007) btn4007.addEventListener('click', () => setDiode('slow'));
+
+    function render() {
+      const iOut = Number(curSlider.value);
+      const esr = Number(esrSlider.value);
+      curLabel.textContent = iOut.toFixed(1) + ' A';
+      esrLabel.textContent = (esr <= 0.15 ? '正常' : esr <= 0.6 ? '轻度老化' : '严重鼓包!') + ' (' + esr.toFixed(2) + ' Ω)';
+
+      const vf = diodeType === 'schottky' ? 0.45 : diodeType === 'fast' ? 1.05 : 1.15;
+      const trrLoss = diodeType === 'schottky' ? 0.05 : diodeType === 'fast' ? 0.45 : iOut * 4.2;
+      const totalLoss = vf * iOut + trrLoss;
+
+      const rippleMv = Math.round((iOut * esr * 380) + (diodeType === 'slow' ? 320 : 18));
+
+      lossEl.textContent = totalLoss.toFixed(2) + ' W';
+      lossEl.className = totalLoss > 4.5 ? 'metric-value danger' : totalLoss > 2.2 ? 'metric-value warn' : 'metric-value ok';
+
+      if (diodeType === 'schottky') {
+        trrEl.textContent = '无拖尾 (<10ns)';
+        trrEl.className = 'metric-value ok';
+      } else if (diodeType === 'fast') {
+        trrEl.textContent = '轻微振铃 (~50ns)';
+        trrEl.className = 'metric-value warn';
+      } else {
+        trrEl.textContent = '严重反向直通 (>2μs)!';
+        trrEl.className = 'metric-value danger';
+      }
+
+      ripEl.textContent = rippleMv + ' mV';
+      ripEl.className = rippleMv > 400 ? 'metric-value danger' : rippleMv > 150 ? 'metric-value warn' : 'metric-value ok';
+
+      if (diodeType === 'slow') {
+        healthEl.textContent = '⚡ 几秒内过热烧毁!';
+        healthEl.className = 'metric-value danger';
+      } else if (esr > 0.6) {
+        healthEl.textContent = '纹波超标 · 带载易重启';
+        healthEl.className = 'metric-value danger';
+      } else if (diodeType === 'fast' && iOut > 2.5) {
+        healthEl.textContent = '压降偏高 · 散热片发烫';
+        healthEl.className = 'metric-value warn';
+      } else {
+        healthEl.textContent = '低温高效稳定';
+        healthEl.className = 'metric-value ok';
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(34,211,238,0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 50) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 45) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Upper trace: Diode current / reverse recovery spike
+      const period = 225;
+      ctx.strokeStyle = diodeType === 'slow' ? '#ef4444' : diodeType === 'fast' ? '#fbbf24' : '#34d399';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let x = 0; x < w; x++) {
+        const u = ((x + phase) % period) / period;
+        let cur = 0;
+        if (u > 0.35 && u < 0.85) {
+          cur = (1 - (u - 0.35) / 0.5) * 48 * (0.4 + iOut * 0.15);
+        } else if (u >= 0.85) {
+          const dt = u - 0.85;
+          if (diodeType === 'slow') {
+            cur = -Math.exp(-dt * 12) * 52;
+          } else if (diodeType === 'fast') {
+            cur = -Math.exp(-dt * 55) * 20 * Math.cos(dt * 120);
+          } else {
+            cur = -Math.exp(-dt * 140) * 4;
+          }
+        }
+        const y = 95 - cur;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Zero line for diode current
+      ctx.strokeStyle = 'rgba(148,163,184,0.25)';
+      ctx.beginPath(); ctx.moveTo(0, 95); ctx.lineTo(w, 95); ctx.stroke();
+
+      // Lower trace: 12V DC Output Ripple (AC coupled zoom)
+      ctx.strokeStyle = rippleMv > 300 ? '#f87171' : '#22d3ee';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let x = 0; x < w; x++) {
+        const u = ((x + phase) % period) / period;
+        const saw = u > 0.35 && u < 0.85 ? (u - 0.35) * 2 - 0.5 : 0.5 - (u > 0.85 ? u - 0.85 : u + 0.15) * 2;
+        const amp = Math.min(48, (rippleMv / 1000) * 55);
+        const spike = diodeType === 'slow' && u > 0.85 && u < 0.9 ? Math.sin((u - 0.85) * 60) * 22 : 0;
+        const y = 205 - saw * amp - spike;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.font = '12px monospace';
+      ctx.fillStyle = diodeType === 'slow' ? '#fca5a5' : '#6ee7b7';
+      ctx.fillText('CH1 次级整流二极管电流波形（注意 0 线下方反向恢复负向电流尖峰）', 14, 20);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillText('CH2 CLC π 型滤波后 12V 直流输出纹波（AC 耦合放大观察）', 14, 152);
+
+      phase = (phase + 1.5) % period;
+      requestAnimationFrame(render);
+    }
+    render();
+  })();
+</script>

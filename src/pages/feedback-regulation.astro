@@ -1,0 +1,259 @@
+---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import CorrectionCallout from '../components/CorrectionCallout.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+---
+
+<LessonLayout lessonId="feedback">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🎯</span>1. TL431 + PC817 光耦闭环稳压精准逻辑</h2>
+      <span class="badge badge-iso">跨隔离带负反馈</span>
+    </div>
+
+    <p style="color:var(--text-secondary);margin-top:0;">
+      次级输出电压 <code>Vout</code> 通过上下分压电阻送到三端可调精密基准 <strong>TL431</strong> 的参考极（R 极，内部基准 <code>2.50V</code>），再由线性光耦（如 <strong>PC817</strong>）跨越安规隔离带控制初级 <strong>ICE2A265 第 2 脚（FB）</strong>。完整负反馈方向如下：
+    </p>
+
+    <div class="grid-2">
+      <div class="card-sub" style="border-color:rgba(16,185,129,0.4);">
+        <h4 style="color:var(--accent-emerald);">情况 A：负载突然变重 → 输出电压 Vout 跌落</h4>
+        <ol style="padding-left:18px;margin:8px 0 0;font-size:13.5px;color:var(--text-secondary);">
+          <li><code>Vout ↓</code> → TL431 参考极分压略低于 <code>2.50V</code></li>
+          <li>TL431 阴极导通电流减小 → 流过光耦发光二极管的电流 <code>I_LED ↓</code></li>
+          <li>光耦初级侧光敏三极管导通减弱（等效内阻变大）</li>
+          <li>ICE2A265 内部上拉电流源使 <strong>FB 引脚电压升高（V_FB ↑）</strong></li>
+          <li>芯片<strong>增大 PWM 占空比</strong>（最高约 <code>72%</code>）且升高频率 → 变压器多储能 → <code>Vout</code> 回升稳定！</li>
+        </ol>
+      </div>
+
+      <div class="card-sub" style="border-color:rgba(245,158,11,0.4);">
+        <h4 style="color:var(--accent-amber);">情况 B：空载 / 轻载 → 输出电压 Vout 偏高</h4>
+        <ol style="padding-left:18px;margin:8px 0 0;font-size:13.5px;color:var(--text-secondary);">
+          <li><code>Vout ↑</code> → TL431 参考极略高于 <code>2.50V</code></li>
+          <li>TL431 强烈导通 → 光耦发光增强 <code>I_LED ↑</code></li>
+          <li>光耦光敏三极管将 <strong>ICE2A265 的 FB 引脚电压拉低（V_FB ↓）</strong></li>
+          <li>芯片<strong>减小 PWM 占空比</strong>；当负载极轻、<code>V_FB</code> 低于降频阈值时，工作频率从 <code>100kHz</code> 线性降频至最低约 <code>21.5kHz</code>（恰好高于 20kHz 人耳听觉上限，既省电又防啸叫）！</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <CorrectionCallout
+    title="明确 FB 脚“拉低减小占空比”极性与 21.5kHz 降频防啸叫机制"
+    wrongNote="原笔记：'光耦导通度变化，信号传回 FB 脚，芯片自动增大 PWM 占空比…空载时会自动降频省电。'"
+  >
+    <ul style="margin:6px 0 0;padding-left:18px;">
+      <li>
+        <strong>正反控制极性：</strong>ICE2A265 的 FB 脚是<strong>低电压减占空比、高电压增占空比</strong>（由光耦将其对热地下拉控制）。正因如此，一旦<strong>光耦开路、TL431 虚焊或上分压电阻开路</strong>，FB 脚无人拉低，电压会飙升到内部钳位上限，芯片按最大占空比狂输出，极易导致次级滤波电容爆浆甚至触发 OVP 保护！
+      </li>
+      <li>
+        <strong>多重硬件保护：</strong>ICE2A265 内建 <code>SoftS</code> 软启动、逐周期过流保护（OCP，由 3 脚 Isense 检测）、VCC 过压/欠压保护（OVP/UVLO）以及芯片结温过高自动关断（OTP）。
+      </li>
+    </ul>
+  </CorrectionCallout>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🎛️</span>交互实验：闭环反馈实时调节与故障注入台</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn active" id="fbOkBtn">正常闭环稳压</button>
+        <button type="button" class="btn btn-danger" id="fbOptoOpenBtn">故障：光耦开路/虚焊</button>
+        <button type="button" class="btn btn-danger" id="fbTlShortBtn">故障：TL431 击穿短路</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-group">
+        <label>
+          <span>次级负载电流 (0% 空载 → 100% 满载)</span>
+          <strong class="mono" id="fbLoadLabel">45 %</strong>
+        </label>
+        <input type="range" id="fbLoadSlider" min="0" max="100" value="45" step="1" />
+      </div>
+      <div class="control-group">
+        <label>
+          <span>反馈分压电阻偏移 (模拟电阻变质)</span>
+          <strong class="mono" id="fbResLabel">正常 (0%)</strong>
+        </label>
+        <input type="range" id="fbResSlider" min="-15" max="15" value="0" step="1" />
+      </div>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-label">次级输出电压 Vout (目标 12.0V)</div>
+        <div class="metric-value ok" id="fbVout">12.01 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">TL431 参考极 V_ref</div>
+        <div class="metric-value" id="fbVref">2.50 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">光耦发光电流 I_LED</div>
+        <div class="metric-value" id="fbIled">4.2 mA</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">ICE2A265 第 2 脚 FB 电压</div>
+        <div class="metric-value" id="fbVfb">2.85 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">PWM 占空比 / 开关频率</div>
+        <div class="metric-value" id="fbPwm">34% · 100 kHz</div>
+      </div>
+    </div>
+
+    <div class="scope-screen" style="margin-top:14px;">
+      <canvas id="fbScope" class="scope-canvas" width="900" height="220"></canvas>
+    </div>
+
+    <p id="fbNarr" style="margin:10px 0 0;font-size:13.5px;color:var(--text-secondary);">
+      闭环状态正常：TL431 将采样基准锁定在 2.50V，通过光耦实时拉低/释放 FB 引脚，使 12.0V 输出纹丝不动。
+    </p>
+  </section>
+
+  <QuizCheck
+    lessonId="feedback"
+    question="测量一块 12V 开关电源板时，发现次级输出电压飙升到 17V 以上然后芯片突然停止工作（进入过压保护循环）。检测 TL431 参考极对冷地电压远高于 2.5V（约 3.5V），但输出依然过压。最可能的故障是？"
+    options={[
+      { label: 'TL431 阳极与阴极完全击穿短路', isCorrect: false },
+      { label: '光耦 PC817 损坏开路、限流电阻断路，或 ICE2A265 的 FB 脚未能接收到拉低反馈信号', isCorrect: true },
+      { label: 'ICE2A265 第 1 脚 SoftS 电容容量偏大', isCorrect: false },
+      { label: '黄色共模电感感量变小', isCorrect: false },
+    ]}
+    explanation="参考极已达 3.5V 说明输出确实过高且分压电路已把高压传给 TL431，但初级依然满占空比输出，表明负反馈信号在 TL431 阴极 → 光耦 PC817 → ICE2A265 FB 引脚之间中断（开路），导致 FB 电压被内部拉高、占空比失控飙升！"
+  />
+</LessonLayout>
+
+<script is:inline>
+  (function () {
+    const canvas = document.getElementById('fbScope');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const loadSlider = document.getElementById('fbLoadSlider');
+    const resSlider = document.getElementById('fbResSlider');
+    const loadLabel = document.getElementById('fbLoadLabel');
+    const resLabel = document.getElementById('fbResLabel');
+
+    const okBtn = document.getElementById('fbOkBtn');
+    const optoBtn = document.getElementById('fbOptoOpenBtn');
+    const tlBtn = document.getElementById('fbTlShortBtn');
+
+    const voutEl = document.getElementById('fbVout');
+    const vrefEl = document.getElementById('fbVref');
+    const iledEl = document.getElementById('fbIled');
+    const vfbEl = document.getElementById('fbVfb');
+    const pwmEl = document.getElementById('fbPwm');
+    const narrEl = document.getElementById('fbNarr');
+
+    let fault = 'ok'; // ok | opto_open | tl_short
+    let phase = 0;
+
+    function setFault(next) {
+      fault = next;
+      [okBtn, optoBtn, tlBtn].forEach((b) => b && b.classList.remove('active'));
+      if (next === 'ok' && okBtn) okBtn.classList.add('active');
+      if (next === 'opto_open' && optoBtn) optoBtn.classList.add('active');
+      if (next === 'tl_short' && tlBtn) tlBtn.classList.add('active');
+    }
+
+    if (okBtn) okBtn.addEventListener('click', () => setFault('ok'));
+    if (optoBtn) optoBtn.addEventListener('click', () => setFault('opto_open'));
+    if (tlBtn) tlBtn.addEventListener('click', () => setFault('tl_short'));
+
+    function draw() {
+      const load = Number(loadSlider.value); // 0..100
+      const resDrift = Number(resSlider.value); // -15..15 %
+      loadLabel.textContent = load + ' %';
+      resLabel.textContent = resDrift === 0 ? '正常 (0%)' : (resDrift > 0 ? '+' : '') + resDrift + '%';
+
+      let vout = 12.0 * (1 + resDrift * 0.01);
+      let vref = 2.50;
+      let iled = 0;
+      let vfb = 2.5;
+      let duty = 35;
+      let freq = 100;
+
+      if (fault === 'ok') {
+        iled = Math.max(0.5, 7.5 - load * 0.06);
+        vfb = 1.4 + (load / 100) * 2.8;
+        duty = 12 + (load / 100) * 52;
+        freq = load < 15 ? Math.round(21.5 + (load / 15) * 78.5) : 100;
+        voutEl.className = Math.abs(resDrift) > 8 ? 'metric-value warn' : 'metric-value ok';
+        narrEl.textContent =
+          load < 15
+            ? '轻载/空载省电模式：FB 电压被拉低至 ' + vfb.toFixed(2) + 'V，ICE2A265 自动降频至 ' + freq + 'kHz（≥21.5kHz 避免啸叫）以降低开关损耗。'
+            : '正常闭环稳压：负载变化时 TL431 与光耦动态调节 FB 电压，占空比跟踪调整，维持输出电压稳定。';
+      } else if (fault === 'opto_open') {
+        vout = 18.4;
+        vref = 3.83;
+        iled = 0;
+        vfb = 4.95;
+        duty = 72;
+        freq = 100;
+        voutEl.className = 'metric-value danger';
+        narrEl.textContent =
+          '⚠ 光耦开路（失控）：次级已过压至 18.4V，TL431 虽全力导通但光耦无法下拉 FB，FB 脚被内部拉高至 ~5V，芯片以最大 72% 占空比狂输出直至触发过压保护或炸电容！';
+      } else {
+        vout = 0.8;
+        vref = 0.16;
+        iled = 12.5;
+        vfb = 0.35;
+        duty = 0;
+        freq = 21.5;
+        voutEl.className = 'metric-value danger';
+        narrEl.textContent =
+          '⚠ TL431 击穿短路：即使输出电压极低，光耦仍被死死拉通，将 ICE2A265 第 2 脚 FB 拉低至 <0.5V，芯片误以为空载过压而停止发波（几乎无输出）！';
+      }
+
+      voutEl.textContent = vout.toFixed(2) + ' V';
+      vrefEl.textContent = vref.toFixed(2) + ' V';
+      iledEl.textContent = iled.toFixed(1) + ' mA';
+      vfbEl.textContent = vfb.toFixed(2) + ' V';
+      pwmEl.textContent = Math.round(duty) + '% · ' + freq + ' kHz';
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(34,211,238,0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 45) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 45) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Draw PWM pulse train reflecting both duty and frequency!
+      const periodPx = (100 / freq) * 90; // lower freq = wider period
+      ctx.strokeStyle = fault === 'opto_open' ? '#ef4444' : fault === 'tl_short' ? '#64748b' : '#22d3ee';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let x = 0; x < w; x++) {
+        const u = ((x + phase) % periodPx) / periodPx;
+        const high = duty > 0 && u < duty / 100;
+        const y = high ? 58 : 175;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.font = '12px monospace';
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText(
+        'ICE2A265 内部栅极驱动 PWM 波形 | 占空比: ' + Math.round(duty) + '% | 频率: ' + freq + ' kHz',
+        16,
+        24
+      );
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('低电平 = 关断释能', 16, 198);
+
+      phase = (phase + 1.4) % periodPx;
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  })();
+</script>

@@ -1,0 +1,84 @@
+---
+interface QuizOption {
+  label: string;
+  isCorrect: boolean;
+}
+
+interface Props {
+  lessonId: string;
+  question: string;
+  options: QuizOption[];
+  explanation: string;
+}
+
+const { lessonId, question, options, explanation } = Astro.props;
+const uid = `quiz-${lessonId}-${Math.random().toString(36).slice(2, 7)}`;
+---
+
+<section class="quiz-box" id={uid} data-lesson-id={lessonId}>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+    <span class="badge badge-cyan">本节维修思维自测</span>
+    <span style="font-size:12px;color:var(--text-muted);">答对将自动记录本节掌握进度</span>
+  </div>
+  <div style="font-weight:700;font-size:15.5px;">{question}</div>
+
+  <div class="quiz-options">
+    {
+      options.map((opt, idx) => (
+        <button
+          type="button"
+          class="quiz-opt"
+          data-correct={opt.isCorrect ? '1' : '0'}
+        >
+          <span class="mono" style="margin-right:8px;color:var(--text-muted);">
+            {String.fromCharCode(65 + idx)}.
+          </span>
+          {opt.label}
+        </button>
+      ))
+    }
+  </div>
+
+  <div class="quiz-feedback" data-explanation={explanation}></div>
+</section>
+
+<script is:inline define:vars={{ uid }}>
+  (function () {
+    const root = document.getElementById(uid);
+    if (!root) return;
+    const lessonId = root.getAttribute('data-lesson-id');
+    const feedback = root.querySelector('.quiz-feedback');
+    const buttons = root.querySelectorAll('.quiz-opt');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', function () {
+        const isCorrect = btn.getAttribute('data-correct') === '1';
+        buttons.forEach((b) => {
+          b.classList.remove('correct', 'wrong');
+          if (b.getAttribute('data-correct') === '1') {
+            b.classList.add('correct');
+          }
+        });
+        if (!isCorrect) {
+          btn.classList.add('wrong');
+        } else if (window.__markLessonCompleted && lessonId) {
+          window.__markLessonCompleted(lessonId);
+        }
+
+        if (feedback) {
+          const exp = feedback.getAttribute('data-explanation') || '';
+          feedback.className = 'quiz-feedback show';
+          feedback.style.background = isCorrect
+            ? 'rgba(16, 185, 129, 0.14)'
+            : 'rgba(239, 68, 68, 0.14)';
+          feedback.style.border = isCorrect
+            ? '1px solid rgba(16, 185, 129, 0.4)'
+            : '1px solid rgba(239, 68, 68, 0.4)';
+          feedback.innerHTML =
+            (isCorrect ? '<strong>✓ 回答正确！</strong> ' : '<strong>✕ 再想一下：</strong> ') +
+            exp;
+        }
+      });
+    });
+  })();
+</script>

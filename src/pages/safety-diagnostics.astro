@@ -1,0 +1,422 @@
+---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+---
+
+<LessonLayout lessonId="diagnostics">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🧰</span>1. 开关电源标准化维修三步法与防炸机铁律</h2>
+      <span class="badge badge-amber">维修安全规范</span>
+    </div>
+
+    <div class="grid-3">
+      <div class="card-sub">
+        <h4>第一步：断电目测 + 电容放电</h4>
+        <ul style="padding-left:18px;margin:0;font-size:13.5px;color:var(--text-secondary);">
+          <li>看保险丝是否发黑、压敏电阻是否炸裂。</li>
+          <li>看 400V 大电容、次级蓝/黑电解电容顶部是否鼓包漏液。</li>
+          <li>看 ICE2A265 表面是否有炸坑、背面铜箔是否炸断。</li>
+          <li><strong>铁律：</strong>测前用 2kΩ/5W 水泥电阻给 400V 电容放电！</li>
+        </ul>
+      </div>
+
+      <div class="card-sub">
+        <h4>第二步：静态电阻 / 二极管档排短</h4>
+        <ul style="padding-left:18px;margin:0;font-size:13.5px;color:var(--text-secondary);">
+          <li>测整流桥 4 脚、ICE2A265 第 5/6 脚（Drain）对 4 脚（GND）是否短路。</li>
+          <li>测第 3 脚（Isense）采样电阻阻值是否变大或开路。</li>
+          <li>测次级肖特基二极管两脚是否击穿短路。</li>
+          <li><strong>注意：</strong>必须彻底排除短路，才能进入上电！</li>
+        </ul>
+      </div>
+
+      <div class="card-sub">
+        <h4>第三步：串联白炽灯限流上电法</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          在市电输入端串接一只 <strong>40W–60W 普通钨丝白炽灯</strong>（拆掉保险丝位置串入灯泡即可）：
+          <br />• <strong>亮一下即熄灭/微红：</strong>大电容充电正常，无严重短路；
+          <br />• <strong>灯泡持续刺眼长亮：</strong>初级仍有短路（如桥堆或芯片击穿），立即断电！灯泡替你挡住了炸机电流。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <div class="callout callout-danger">
+    <div class="callout-title">⚡ 示波器与万用表“热地 / 冷地”测量防炸警告</div>
+    <p style="margin:0;font-size:14px;">
+      • <strong>万用表（手持电池供电，浮地仪表）：</strong>测初级 <code>310V / VCC / FB</code> 时，黑表笔必须接<strong>热地（400V 大电容负极）</strong>；测次级 <code>5V/12V/TL431</code> 时，黑表笔必须换到<strong>冷地（DC 输出插座负极）</strong>。若搞反了，屏幕会显示错误的浮空电压。
+      <br />• <strong>台式示波器（接地插头）：</strong>市电电源地线与探头鳄鱼夹相通！<strong>严禁直接把示波器探头接地夹夹在初级热地上</strong>，否则会瞬间引发对地短路跳闸甚至烧毁示波器主板（除非使用隔离变压器供电或高压差分探头）。
+    </p>
+  </div>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔬</span>交互实战台：5 大真实故障万用表排查模拟器</h2>
+      <span class="badge badge-cyan">动手测关键点 → 锁定损坏元器件</span>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;" id="caseButtons">
+      <button type="button" class="btn active" data-case="0">案例 1：通电无反应 · 保险炸黑</button>
+      <button type="button" class="btn" data-case="1">案例 2：输出忽高忽低 · 反复打嗝</button>
+      <button type="button" class="btn" data-case="2">案例 3：空载正常 · 带载掉电重启</button>
+      <button type="button" class="btn" data-case="3">案例 4：输出电压飙升至 18V 后保护</button>
+      <button type="button" class="btn" data-case="4">案例 5：换新芯片后再次上电瞬间击穿</button>
+    </div>
+
+    <div class="card-sub" style="margin-bottom:14px;border-color:rgba(245,158,11,0.35);">
+      <div style="font-size:12px;color:#fbbf24;margin-bottom:4px;">当前接修工单描述</div>
+      <div id="caseSymptom" style="font-size:14px;font-weight:600;color:var(--text-primary);">
+        故障现象：用户反映电源彻底无输出，拆机发现输入端玻璃保险丝 F1 内部发黑炸断。
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="card-sub" style="flex:1;min-width:250px;">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">1. 选择万用表档位 / 测试法</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="meterModeBtns">
+          <button type="button" class="btn active" data-mode="ohm">断电 Ω 电阻/蜂鸣</button>
+          <button type="button" class="btn" data-mode="diode">断电 二极管档</button>
+          <button type="button" class="btn" data-mode="dc">通电 DC 直流电压</button>
+          <button type="button" class="btn" data-mode="lamp">串灯上电观察</button>
+        </div>
+      </div>
+
+      <div class="card-sub" style="flex:1;min-width:250px;">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">2. 选择黑表笔参考地（极重要！）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="groundRefBtns">
+          <button type="button" class="btn active" data-gnd="hot">热地（400V 电容负极）</button>
+          <button type="button" class="btn" data-gnd="cold">冷地（白色输出口负极）</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <!-- Test Points Selector -->
+      <div class="card-sub">
+        <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
+          <strong>3. 点击电路板测试点进行测量：</strong>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;" id="testPointBtns">
+          <button type="button" class="btn" data-tp="f1">🔴 F1 保险丝两端</button>
+          <button type="button" class="btn" data-tp="mov">🔴 MOV 压敏电阻</button>
+          <button type="button" class="btn" data-tp="c310">🔴 400V 大电容 (310V)</button>
+          <button type="button" class="btn" data-tp="drain">🔴 ICE2A265 Drain 对地</button>
+          <button type="button" class="btn" data-tp="isense">🔴 Isense 采样电阻</button>
+          <button type="button" class="btn" data-tp="vcc">🔴 ICE2A265 7脚 VCC</button>
+          <button type="button" class="btn" data-tp="rcd">🔴 RCD 吸收二极管</button>
+          <button type="button" class="btn" data-tp="fb">🟣 ICE2A265 2脚 FB</button>
+          <button type="button" class="btn" data-tp="opto">🟣 光耦 PC817 (3-4/1-2脚)</button>
+          <button type="button" class="btn" data-tp="schottky">🟢 次级肖特基整流管</button>
+          <button type="button" class="btn" data-tp="cout">🟢 次级输出电解电容</button>
+          <button type="button" class="btn" data-tp="vout">🟢 白色 DC 输出口 (12V)</button>
+        </div>
+      </div>
+
+      <!-- Meter Display + Diagnosis Submission -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="metric-box" style="padding:16px;border-color:rgba(34,211,238,0.45);background:#060b10;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="metric-label" id="tpLabel">测试点：F1 保险丝两端</span>
+            <span class="badge badge-cyan mono" id="modeBadge">断电 Ω 档</span>
+          </div>
+          <div class="metric-value" id="wbReading" style="font-size:26px;margin:8px 0;">请点击左侧测试点</div>
+          <div id="wbHint" style="font-size:13px;color:var(--text-secondary);">
+            选择档位与正确的参考地后，点击任意元器件测试点获取真实测量反馈。
+          </div>
+        </div>
+
+        <div class="card-sub">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">4. 提交你的最终故障诊断结论：</div>
+          <div style="display:grid;gap:7px;" id="diagChoices"></div>
+          <div id="diagResult" style="margin-top:10px;font-size:13.5px;display:none;padding:10px;border-radius:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <QuizCheck
+    lessonId="diagnostics"
+    question="在维修刚换好 ICE2A265 芯片的开关电源板时，串联在市电入口的 60W 白炽灯通电后刺眼长亮不灭，最直接说明了什么？"
+    options={[
+      { label: '说明电源已经修好，正在以大功率满载输出', isCorrect: false },
+      { label: '说明初级高压回路依然存在严重短路（如整流桥击穿或新芯片焊接连锡短路），必须立即断电排查', isCorrect: true },
+      { label: '说明次级滤波电容容量太大，属于正常现象', isCorrect: false },
+      { label: '说明 TL431 基准电压偏高了 0.1V', isCorrect: false },
+    ]}
+    explanation="正常空载开关电源功耗极小，串联白炽灯在给 400V 大电容充电瞬间闪亮一下后就会熄灭或仅极微弱发红。若持续刺眼长亮，代表市电侧流过巨大短路电流，白炽灯起到了限流防炸机作用，必须断电复查初级整流与功率管回路。"
+  />
+</LessonLayout>
+
+<script is:inline>
+  (function () {
+    const CASES = [
+      {
+        symptom: '故障现象：通电毫无反应，拆机发现保险丝 F1 玻璃管内壁发黑炸裂。',
+        lamp: '（当前保险已断）若跨接 60W 白炽灯在保险丝位上电：灯泡持续刺眼长亮！证明后级存在严重短路。',
+        correctId: 'ic_short',
+        choices: [
+          { id: 'ic_short', label: 'ICE2A265 内部 MOS 击穿短路，连带烧断 F1 与 Isense 采样电阻' },
+          { id: 'cap_esr', label: '次级输出滤波电容鼓包 ESR 升高' },
+          { id: 'opto_open', label: '光耦 PC817 内部发光管开路' },
+        ],
+        explain: 'F1 发黑炸断 + Drain 对地 0.2Ω 击穿 + Isense 电阻开路是经典“初级功率级连环炸”。维修必须同步更换 ICE2A265、同阻值 Isense 电阻与 F1，并顺查 RCD 吸收与整流桥！',
+        readings: {
+          f1: { ohm: 'OL (无穷大，已炸断)', diode: 'OL', dc: '0 V (前端已断)', note: '玻璃管发黑炸断，强烈提示后级有硬短路。' },
+          mov: { ohm: '> 10 MΩ (正常)', diode: 'OL', dc: '0 V', note: '压敏电阻完好未击穿。' },
+          c310: { ohm: '4.5 Ω (红黑正反均很低!)', diode: '0.004 V', dc: '0 V (无法建立)', note: '400V 大电容两端阻值异常低，说明并联在母线上的开关级短路。' },
+          drain: { ohm: '0.2 Ω ⚡ 严重短路!', diode: '0.001 V ⚡', dc: '0 V', note: '实锤！ICE2A265 第 5/6 脚 Drain 与第 4 脚 GND 之间已完全击穿短路。' },
+          isense: { ohm: 'OL (已烧断开路!)', diode: 'OL', dc: '0 V', note: '大电流击穿 MOS 时顺带烧断了 3 脚对地的电流采样电阻，换芯片时漏查此电阻会导致新芯片不起振！' },
+          vcc: { ohm: '120 Ω (偏低)', diode: '0.32 V', dc: '0 V', note: '芯片内部损毁波及 VCC 引脚。' },
+          rcd: { ohm: '正常单向导通', diode: '0.54 V / OL', dc: '0 V', note: 'RCD 回路基本完好，建议更换芯片前再复测电阻电容值。' },
+          fb: { ohm: '1.2 kΩ', diode: '0.58 V', dc: '0 V', note: '未得电。' },
+          opto: { ohm: '正常', diode: '正向 ~1.1V / 反向 OL', dc: '0 V', note: '光耦暂未见损坏。' },
+          schottky: { ohm: '正反阻值正常', diode: '0.28 V / OL', dc: '0 V', note: '次级肖特基未短路。' },
+          cout: { ohm: '充放电正常 (>500Ω)', diode: '正常', dc: '0 V', note: '次级电容未短路未鼓包。' },
+          vout: { ohm: '正常非短路', diode: '正常', dc: '0 V', note: '完全无输出。' },
+        },
+      },
+      {
+        symptom: '故障现象：电源指示灯一闪一闪，输出电压在 0V ~ 8V 之间周期性上下跳动（典型“打嗝”）。',
+        lamp: '串灯上电观察：白炽灯上电微闪一下后基本熄灭，无初级硬短路，故障在芯片自供电或保护重启。',
+        correctId: 'vcc_cap',
+        choices: [
+          { id: 'vcc_cap', label: 'ICE2A265 第 7 脚 VCC 辅助供电滤波小电容失容干涸' },
+          { id: 'mov_bad', label: '蓝色压敏电阻击穿' },
+          { id: 'bridge_short', label: '4 脚整流桥全臂击穿' },
+        ],
+        explain: '310V 经启动电阻把 VCC 充到 13.5V 后芯片起振，但因为 VCC 滤波电容干涸（仅剩不到 1μF），辅助绕组无法稳住电压，VCC 立刻跌破 8.5V 欠压保护关断，于是进入周期性“充到13.5V→起振→跌到8.5V关断”的打嗝死循环！',
+        readings: {
+          f1: { ohm: '0.2 Ω (正常)', diode: '0.001 V', dc: '正常导通', note: '保险丝完好。' },
+          mov: { ohm: '> 10 MΩ', diode: 'OL', dc: '220VAC 正常', note: '输入级正常。' },
+          c310: { ohm: '> 20 kΩ (充放电正常)', diode: '正常', dc: '309 V DC (稳定)', note: '310V 高压直流母线完全正常！' },
+          drain: { ohm: '> 50 kΩ (未短路)', diode: '0.52 V (体二极管)', dc: '间歇脉冲跳动', note: '内置 CoolMOS 正常。' },
+          isense: { ohm: '1.0 Ω (正常)', diode: '0.01 V', dc: '脉冲跳变', note: '采样电阻完好。' },
+          vcc: { ohm: '无短路', diode: '0.62 V', dc: '⚡ 8.4V ~ 13.5V 来回周期跳变!', note: '关键证据！VCC 无法稳在 14–18V，说明辅助绕组供电异常或 VCC 旁的小电解电容干涸失容。' },
+          rcd: { ohm: '正常', diode: '0.55 V', dc: '间歇跳动', note: 'RCD 正常。' },
+          fb: { ohm: '正常', diode: '0.65 V', dc: '随重启跳动', note: '反馈未接稳。' },
+          opto: { ohm: '正常', diode: '正常', dc: '跳动', note: '光耦正常。' },
+          schottky: { ohm: '正常', diode: '0.26 V / OL', dc: '间歇脉动', note: '次级整流管未短路。' },
+          cout: { ohm: '正常', diode: '正常', dc: '0V~8V 波动', note: '次级负载未短路。' },
+          vout: { ohm: '无短路', diode: '正常', dc: '⚡ 0V ~ 8.2V 周期性闪烁', note: '随着初级打嗝重启而周期闪烁。' },
+        },
+      },
+      {
+        symptom: '故障现象：空载万用表测量输出 12.0V 看似完全正常，但只要一插上负载设备，电压就掉到 6V 以下甚至不断重启。',
+        lamp: '串灯上电观察：空载灯泡熄灭；接负载后灯泡略微发暗闪烁，初级无短路。',
+        correctId: 'sec_esr',
+        choices: [
+          { id: 'sec_esr', label: '次级蓝/黑滤波电解电容鼓包、ESR 过高导致带载能力崩溃' },
+          { id: 'fuse_open', label: '前端保险丝 F1 熔断' },
+          { id: 'rcd_open', label: 'RCD 吸收电阻开路' },
+        ],
+        explain: '空载时几乎不需要电流，老化高 ESR 的次级电容还能撑住 12V；一旦接上真实负载，大纹波电流在高 ESR 上产生巨大压降和严重纹波，导致输出崩溃且反馈环路失稳！换用同耐压 105℃ 低阻高频电解电容即可完美修复。',
+        readings: {
+          f1: { ohm: '0.2 Ω', diode: '0.001 V', dc: '正常', note: '输入正常。' },
+          mov: { ohm: '> 10 MΩ', diode: 'OL', dc: '正常', note: 'MOV 正常。' },
+          c310: { ohm: '正常', diode: '正常', dc: '306 V DC', note: '高压母线平稳。' },
+          drain: { ohm: '正常', diode: '0.51 V', dc: '正常开关', note: '功率管正常。' },
+          isense: { ohm: '1.0 Ω', diode: '0.01 V', dc: '正常', note: '采样正常。' },
+          vcc: { ohm: '正常', diode: '0.62 V', dc: '15.8 V (稳定)', note: '芯片自身供电稳定，排除了打嗝电容问题！' },
+          rcd: { ohm: '正常', diode: '0.55 V', dc: '正常', note: 'RCD 正常。' },
+          fb: { ohm: '正常', diode: '正常', dc: '2.9 V (空载偏高/带载剧烈抖动)', note: '芯片尝试拉高占空比但带不动纹波异常的输出。' },
+          opto: { ohm: '正常', diode: '正常', dc: '正常', note: '反馈光耦正常。' },
+          schottky: { ohm: '正常', diode: '0.25 V / OL', dc: '有高频脉冲', note: '散热片肖特基管本身是好的。' },
+          cout: { ohm: '电容充放电极微弱(几乎不蓄电!)', diode: '无明显充放电跳数', dc: '带载后纹波 >2.5V!', note: '实锤！次级电解电容顶部微鼓，失容且 ESR 飙升至 1.8Ω（正常应 <0.1Ω）。' },
+          vout: { ohm: '无短路', diode: '正常', dc: '⚡ 空载 12.0V，带载跌至 5.4V 抖动', note: '典型的次级滤波电容失效特征。' },
+        },
+      },
+      {
+        symptom: '故障现象：通电瞬间次级输出电压飙升到 18V 以上，随即触发保护掉电，几秒后又飙升再保护。',
+        lamp: '串灯上电观察：白炽灯仅微亮闪动，但输出端存在危险的过压冲击，切勿长时间通电以免炸毁次级电容！',
+        correctId: 'opto_open',
+        choices: [
+          { id: 'opto_open', label: 'PC817 光耦内部开路或光耦供电/限流电阻断路，负反馈丢失' },
+          { id: 'bridge_half', label: '整流桥单臂开路变半波' },
+          { id: 'softs_short', label: 'ICE2A265 第 1 脚 SoftS 短路' },
+        ],
+        explain: '由于 ICE2A265 的 FB 脚是“拉低减小占空比”，一旦光耦开路，即便次级已严重过压且 TL431 导通，FB 引脚仍被内部拉高在 4.9V 以上，迫使芯片全力输出直至触发内部过压保护（OVP）！',
+        readings: {
+          f1: { ohm: '0.2 Ω', diode: '正常', dc: '正常', note: '正常。' },
+          mov: { ohm: '> 10 MΩ', diode: 'OL', dc: '正常', note: '正常。' },
+          c310: { ohm: '正常', diode: '正常', dc: '310 V DC', note: '高压正常。' },
+          drain: { ohm: '正常', diode: '0.52 V', dc: '高占空比脉冲', note: '功率管正常。' },
+          isense: { ohm: '1.0 Ω', diode: '正常', note: '正常。', dc: '正常' },
+          vcc: { ohm: '正常', diode: '0.62 V', dc: '⚡ 冲高至 22V+ 触发 OVP 保护关断', note: '辅助绕组也跟着输出成比例飙升，触发芯片 VCC 过压保护。' },
+          rcd: { ohm: '正常', diode: '0.55 V', dc: '正常', note: '正常。' },
+          fb: { ohm: '对地正常', diode: '0.65 V', dc: '⚡ 飙升至 4.95 V (未被拉低!)', note: '正常稳压时 FB 应在 1.5–3.8V；飙到 4.95V 说明光耦彻底没把 FB 拉下来！' },
+          opto: { ohm: '⚡ 1-2 脚发光管正反均 OL (内部开路!)', diode: '⚡ 1-2 脚开路 OL!', dc: '1-2 脚两端压差大但无光电流', note: '实锤！PC817 光耦内部 LED 老化开路，跨隔离反馈彻底中断。' },
+          schottky: { ohm: '正常', diode: '0.26 V / OL', dc: '过压脉冲', note: '肖特基暂正常，但若继续通电有反击穿风险。' },
+          cout: { ohm: '正常', diode: '正常', dc: '过压冲至 18.5V', note: '若为 16V 电容，再通电几秒就会鼓包爆浆！' },
+          vout: { ohm: '无短路', diode: '正常', dc: '⚡ 冲高至 18.5V → OVP 掉电循环', note: '典型稳压环路开环失控过压症状。' },
+        },
+      },
+      {
+        symptom: '故障现象：之前换过一颗新的 ICE2A265，未查周边直接上 220V，通电一瞬间“啪”一声芯片再次炸裂！',
+        lamp: '串灯上电提示：若当初先测好周边、再串白炽灯，就能避免二次炸芯片！请检查是什么把芯片 Drain 击穿了。',
+        correctId: 'rcd_fail',
+        choices: [
+          { id: 'rcd_fail', label: 'RCD 漏感尖峰吸收二极管/电阻开路（或误换了 1N4007），Vds 超 650V 击穿' },
+          { id: 'y_cap_good', label: '蓝色 Y 电容容量正常' },
+          { id: 'tl431_ok', label: 'TL431 基准 2.50V 偏低 0.01V' },
+        ],
+        explain: '新芯片一上电即在关断瞬间击穿，几乎必然是“漏感尖峰无人吸收”导致 Drain 引脚承受超过 650V 高压！检查发现 RCD 回路中的快恢复二极管开路（或吸收电阻烧断），每次换开关管必须先测好 RCD 三件套！',
+        readings: {
+          f1: { ohm: 'OL (再次炸断)', diode: 'OL', dc: '0 V', note: '芯片击穿拉断保险。' },
+          mov: { ohm: '> 10 MΩ', diode: 'OL', dc: '0 V', note: 'MOV 正常。' },
+          c310: { ohm: '5 Ω (因芯片已炸)', diode: '0.005 V', dc: '0 V', note: '需拆下已炸芯片再看。' },
+          drain: { ohm: '0.1 Ω ⚡ 芯片已炸裂短路', diode: '0.001 V', dc: '0 V', note: '新芯片再次因过压击穿损毁。' },
+          isense: { ohm: 'OL (已连带烧断)', diode: 'OL', dc: '0 V', note: '采样电阻必换。' },
+          vcc: { ohm: '200 Ω', diode: '正常', dc: '0 V', note: '无输出。' },
+          rcd: { ohm: '⚡ 吸收二极管正反均 OL / 电阻无穷大!', diode: '⚡ 正反均为 OL (开路!)', dc: '0 V', note: '实锤！RCD 吸收二极管已开路失效（或先前误焊了失效管），变压器漏感尖峰高达 850V+ 直接击穿了 650V 芯片！' },
+          fb: { ohm: '正常', diode: '正常', dc: '0 V', note: '非主因。' },
+          opto: { ohm: '正常', diode: '正常', dc: '0 V', note: '非主因。' },
+          schottky: { ohm: '正常', diode: '0.26 V / OL', dc: '0 V', note: '次级正常。' },
+          cout: { ohm: '正常', diode: '正常', dc: '0 V', note: '次级正常。' },
+          vout: { ohm: '无短路', diode: '正常', dc: '0 V', note: '无输出。' },
+        },
+      },
+    ];
+
+    const TP_META = {
+      f1: { name: 'F1 保险丝两端', zone: 'hot' },
+      mov: { name: '蓝色压敏电阻 MOV', zone: 'hot' },
+      c310: { name: '400V 大电解电容 (+ / -)', zone: 'hot' },
+      drain: { name: 'ICE2A265 5/6脚 Drain 对热地', zone: 'hot' },
+      isense: { name: 'ICE2A265 3脚 Isense 采样电阻', zone: 'hot' },
+      vcc: { name: 'ICE2A265 7脚 VCC 供电脚', zone: 'hot' },
+      rcd: { name: 'RCD 吸收快恢复二极管', zone: 'hot' },
+      fb: { name: 'ICE2A265 2脚 FB 反馈脚', zone: 'hot' },
+      opto: { name: '光耦 PC817 引脚', zone: 'cold' },
+      schottky: { name: '次级散热片肖特基二极管', zone: 'cold' },
+      cout: { name: '次级蓝/黑电解电容', zone: 'cold' },
+      vout: { name: '白色 DC 输出插座 (12V)', zone: 'cold' },
+    };
+
+    let currentCase = 0;
+    let mode = 'ohm'; // ohm | diode | dc | lamp
+    let gnd = 'hot';  // hot | cold
+    let currentTp = 'f1';
+
+    const caseBtns = document.querySelectorAll('#caseButtons button');
+    const modeBtns = document.querySelectorAll('#meterModeBtns button');
+    const gndBtns = document.querySelectorAll('#groundRefBtns button');
+    const tpBtns = document.querySelectorAll('#testPointBtns button');
+
+    const symptomEl = document.getElementById('caseSymptom');
+    const tpLabelEl = document.getElementById('tpLabel');
+    const modeBadgeEl = document.getElementById('modeBadge');
+    const readingEl = document.getElementById('wbReading');
+    const hintEl = document.getElementById('wbHint');
+    const diagChoicesEl = document.getElementById('diagChoices');
+    const diagResultEl = document.getElementById('diagResult');
+
+    function renderCaseHeader() {
+      const c = CASES[currentCase];
+      if (symptomEl) symptomEl.textContent = c.symptom;
+      if (diagResultEl) {
+        diagResultEl.style.display = 'none';
+      }
+      if (diagChoicesEl) {
+        diagChoicesEl.innerHTML = '';
+        c.choices.forEach((ch) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quiz-opt';
+          btn.textContent = ch.label;
+          btn.addEventListener('click', () => {
+            const ok = ch.id === c.correctId;
+            diagChoicesEl.querySelectorAll('button').forEach((b) => b.classList.remove('correct', 'wrong'));
+            btn.classList.add(ok ? 'correct' : 'wrong');
+            if (diagResultEl) {
+              diagResultEl.style.display = 'block';
+              diagResultEl.style.background = ok ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)';
+              diagResultEl.style.border = ok ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(239,68,68,0.4)';
+              diagResultEl.innerHTML = ok
+                ? '<strong>✓ 诊断精准！</strong> ' + c.explain
+                : '<strong>✕ 结论偏差：</strong> 请结合万用表测量读数（重点关注标注 ⚡ 的异常点）再仔细分析！';
+            }
+            if (ok && window.__markLessonCompleted) {
+              window.__markLessonCompleted('diagnostics');
+            }
+          });
+          diagChoicesEl.appendChild(btn);
+        });
+      }
+    }
+
+    function updateMeasurement() {
+      const c = CASES[currentCase];
+      const tpInfo = TP_META[currentTp];
+      const data = c.readings[currentTp];
+
+      const modeText =
+        mode === 'ohm' ? '断电 Ω 档' : mode === 'diode' ? '断电二极管档' : mode === 'dc' ? '通电 DC 电压档' : '串灯上电观察';
+      if (modeBadgeEl) modeBadgeEl.textContent = modeText;
+      if (tpLabelEl) tpLabelEl.textContent = '测试点：' + tpInfo.name;
+
+      if (mode === 'lamp') {
+        readingEl.textContent = '串灯观察中 💡';
+        readingEl.className = 'metric-value warn';
+        hintEl.textContent = c.lamp;
+        return;
+      }
+
+      // Check Hot vs Cold ground mismatch during live DC voltage measurement!
+      if (mode === 'dc' && tpInfo.zone !== gnd && currentTp !== 'f1' && currentTp !== 'mov') {
+        readingEl.textContent = '⚠ 参考地选错 (浮空乱跳)';
+        readingEl.className = 'metric-value danger';
+        hintEl.textContent =
+          tpInfo.zone === 'hot'
+            ? '警告：你在测量初级高压热地区器件，却把黑表笔接在了次级【冷地】！跨隔离带没有直流回路，请把黑表笔切回【热地】！'
+            : '警告：你在测量次级低压冷地区器件，却把黑表笔接在了初级【热地】！请把黑表笔切回【冷地（白色输出口负极）】！';
+        return;
+      }
+
+      const val = data ? data[mode] : 'N/A';
+      readingEl.textContent = val;
+      readingEl.className = val.includes('⚡') ? 'metric-value danger' : 'metric-value ok';
+      hintEl.textContent = data ? data.note : '';
+    }
+
+    caseBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        currentCase = Number(b.getAttribute('data-case') || 0);
+        caseBtns.forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        renderCaseHeader();
+        updateMeasurement();
+      });
+    });
+
+    modeBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        mode = b.getAttribute('data-mode') || 'ohm';
+        modeBtns.forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        updateMeasurement();
+      });
+    });
+
+    gndBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        gnd = b.getAttribute('data-gnd') || 'hot';
+        gndBtns.forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        updateMeasurement();
+      });
+    });
+
+    tpBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        currentTp = b.getAttribute('data-tp') || 'f1';
+        tpBtns.forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        updateMeasurement();
+      });
+    });
+
+    renderCaseHeader();
+    updateMeasurement();
+  })();
+</script>

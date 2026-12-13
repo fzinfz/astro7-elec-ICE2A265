@@ -1,0 +1,337 @@
+---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import CorrectionCallout from '../components/CorrectionCallout.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+---
+
+<LessonLayout lessonId="emi">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🛡️</span>1. 器件识别与精准拓扑顺序</h2>
+      <span class="badge badge-hot">220VAC 入口第一道防线</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="card-sub">
+        <h4>级联顺序：先过流保护，再过压钳位，后 EMI 滤波</h4>
+        <ol style="padding-left:18px;margin:8px 0 0;color:var(--text-secondary);font-size:14px;">
+          <li style="margin-bottom:6px;">
+            <strong>保险丝 F1（串联在火线 L 最前端）：</strong>当后级发生严重短路或压敏电阻击穿时，大电流使保险丝熔断，防止 PCB 起火。
+          </li>
+          <li style="margin-bottom:6px;">
+            <strong>蓝色压敏电阻 MOV（并联在保险丝后的 L-N 之间）：</strong>正常 220VAC（峰值 311V）下呈高阻态；一旦遇到雷击或电网高压尖峰（如 > 470V/560V），电阻值瞬间雪崩降至几欧姆，将浪涌能量泄放并拉熔前端保险丝。
+          </li>
+          <li style="margin-bottom:6px;">
+            <strong>NTC 负温度系数热敏电阻 / 限流电阻：</strong>抑制刚插电瞬间给 400V 大电解电容充电产生的数十安培开机浪涌电流（冷态几欧~十几欧，通电发热后阻值大幅下降）。
+          </li>
+          <li>
+            <strong>黄色共模电感 + X/Y 安规电容：</strong>共模电感为双线并绕磁环，对同相位的共模干扰呈现高阻抗，对正常交流电（差模信号）磁通相互抵消、几乎零阻抗通过。
+          </li>
+        </ol>
+      </div>
+
+      <div class="card-sub">
+        <h4>安规电容精确区分（修理切勿混用！）</h4>
+        <table class="data-table" style="margin-top:6px;">
+          <thead>
+            <tr>
+              <th>类型</th>
+              <th>常见外观</th>
+              <th>跨接位置</th>
+              <th>主要作用与代换要求</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>X 电容</strong><br /><span style="font-size:11px;color:var(--text-muted);">X1 / X2</span></td>
+              <td>黄色或灰色方形塑料壳薄膜电容</td>
+              <td>跨接在 <code>L — N</code> 线之间</td>
+              <td>滤除<strong>差模</strong>干扰；失效后开路或鼓包，不可用普通直流薄膜电容替代。</td>
+            </tr>
+            <tr>
+              <td><strong>Y 电容</strong><br /><span style="font-size:11px;color:var(--text-muted);">Y1 / Y2</span></td>
+              <td><strong>蓝色高压圆片瓷片电容</strong></td>
+              <td><code>热地 — 冷地</code> 或 <code>L/N — PE</code></td>
+              <td>滤除<strong>共模</strong>干扰；必须保证失效时呈开路态，严禁用普通高压瓷片电容替换！</td>
+            </tr>
+            <tr>
+              <td><strong>普通旁路瓷片</strong></td>
+              <td>土黄色小瓷片</td>
+              <td>芯片 VCC / 反馈脚旁</td>
+              <td>仅用于低压高频去耦，绝不能跨接在安规隔离带或市电 L-N 之间。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <CorrectionCallout
+    title="保险丝与压敏电阻的先后关系 & 安规电容不能叫普通小瓷片"
+    wrongNote="原文：'市电进入后，先由压敏电阻吸收高压尖峰；共模电感配合安规电容（图中小瓷片电容）组成 EMI 滤波器。'"
+  >
+    <ul style="margin:6px 0 0;padding-left:18px;">
+      <li>
+        <strong>顺序纠偏：</strong>市电必须<strong>先经过保险丝</strong>，然后才接压敏电阻（MOV）。如果 MOV 接在保险丝前面，MOV 击穿短路时会直接引起空气开关跳闸甚至炸飞铜箔。
+      </li>
+      <li>
+        <strong>器件纠偏：</strong>安规电容中的“小瓷片”特指耐脉冲高达 4kV 以上的 <strong>Y1/Y2 蓝片电容</strong>，若跨接在 L-N 之间则多为方形聚丙烯薄膜 <strong>X2 电容</strong>。普通瓷片电容击穿后容易呈短路态，跨接在初/次级间会导致次级带 220V 致命高压！
+      </li>
+    </ul>
+  </CorrectionCallout>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔬</span>交互实验：EMI 滤波与雷击浪涌仿真台</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn active" id="modeNormalBtn">正常 220VAC</button>
+        <button type="button" class="btn btn-primary" id="modeNoiseBtn">注入高频开关噪声</button>
+        <button type="button" class="btn btn-danger" id="modeSurgeBtn">模拟雷击浪涌尖峰</button>
+        <button type="button" class="btn" id="toggleEmiBtn">EMI 滤波器：已启用</button>
+      </div>
+    </div>
+
+    <div class="scope-screen">
+      <canvas id="emiScope" class="scope-canvas" width="900" height="270"></canvas>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-label">保险丝 F1 状态</div>
+        <div class="metric-value ok" id="emiFuseStatus">导通正常 (&lt;0.5Ω)</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">压敏电阻 MOV 状态</div>
+        <div class="metric-value ok" id="emiMovStatus">高阻待命 (&gt;10MΩ)</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">电网侧回传噪声</div>
+        <div class="metric-value" id="emiNoiseVal">极低 (-42 dB)</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">后级整流桥入口峰值</div>
+        <div class="metric-value" id="emiPeakVal">311 V</div>
+      </div>
+    </div>
+
+    <p id="emiNarrative" style="margin:12px 0 0;font-size:13.5px;color:var(--text-secondary);">
+      当前状态：220VAC 正弦波平稳通过保险丝、压敏电阻与共模电感，供给后级整流桥。
+    </p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔧</span>本区常见故障与万用表排查指南</h2>
+    </div>
+    <div class="grid-3">
+      <div class="card-sub">
+        <h4>故障现象 1：通电完全无反应</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          <strong>排查方法：</strong>断电用万用表蜂鸣/电阻档测保险丝 F1 及色环限流电阻/NTC。若断路，<strong>先别换新保险丝</strong>，务必继续测量 MOV 及整流桥是否短路。
+        </p>
+      </div>
+      <div class="card-sub">
+        <h4>故障现象 2：蓝色压敏电阻炸裂/发黑</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          <strong>成因与处置：</strong>电网遭遇过压/雷击或误接 380V。应急测试时可先拆下炸裂的 MOV，但<strong>正式修复必须补焊同规格 10D471K/14D471K 压敏电阻</strong>，恢复防雷保护。
+        </p>
+      </div>
+      <div class="card-sub">
+        <h4>故障现象 3：黄色共模电感单侧断线</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          <strong>排查方法：</strong>共模电感有两组对称绕组（4个引脚）。断电测同一绕组两脚应导通（&lt;1Ω），两组绕组之间应完全绝缘（∞）。若引脚虚焊或脱漆断线会导致无 310V 输入。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <QuizCheck
+    lessonId="emi"
+    question="修一块彻底无输出的电源板，拆开后发现保险丝内部发黑炸断，蓝色压敏电阻表面有裂纹。维修员下一步最正确的做法是？"
+    options={[
+      { label: '直接用一根细铜丝短接保险丝上电测试，看哪里冒烟', isCorrect: false },
+      { label: '换上相同电流规格的新保险丝后立即直接插 220V 市电', isCorrect: false },
+      { label: '拆下裂纹压敏电阻并排查后级整流桥和 ICE2A265 是否连带击穿短路，确认无短路后先串接白炽灯试机', isCorrect: true },
+      { label: '把蓝色压敏电阻剪掉不用，再换一颗普通 50V 瓷片电容代替', isCorrect: false },
+    ]}
+    explanation="保险丝发黑炸断说明存在严重大电流短路，绝不可短接或直接换保险强行上电；压敏电阻开裂后应拆检并排查整流桥、开关芯片，确认消除短路后再串灯限流上电，修复后需补齐同型号 MOV。"
+  />
+</LessonLayout>
+
+<script is:inline>
+  (function () {
+    const canvas = document.getElementById('emiScope');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    let scenario = 'normal'; // normal | noise | surge
+    let emiEnabled = true;
+    let phase = 0;
+
+    const btnNormal = document.getElementById('modeNormalBtn');
+    const btnNoise = document.getElementById('modeNoiseBtn');
+    const btnSurge = document.getElementById('modeSurgeBtn');
+    const btnEmi = document.getElementById('toggleEmiBtn');
+
+    const fuseEl = document.getElementById('emiFuseStatus');
+    const movEl = document.getElementById('emiMovStatus');
+    const noiseEl = document.getElementById('emiNoiseVal');
+    const peakEl = document.getElementById('emiPeakVal');
+    const narrEl = document.getElementById('emiNarrative');
+
+    function updateCards() {
+      if (scenario === 'normal') {
+        fuseEl.textContent = '导通正常 (<0.5Ω)';
+        fuseEl.className = 'metric-value ok';
+        movEl.textContent = '高阻待命 (>10MΩ)';
+        movEl.className = 'metric-value ok';
+        noiseEl.textContent = emiEnabled ? '极低 (-42 dB)' : '轻度 (-12 dB)';
+        noiseEl.className = emiEnabled ? 'metric-value ok' : 'metric-value warn';
+        peakEl.textContent = '311 V';
+        peakEl.className = 'metric-value';
+        narrEl.textContent = emiEnabled
+          ? '当前状态：220VAC 正弦波平稳通过保险丝、压敏电阻与共模电感，波形纯净。'
+          : '当前关闭了 EMI 滤波器：虽然 220V 仍能通过，但后级 100kHz 开关脉冲会直接沿电源线回灌电网干扰其他电器。';
+      } else if (scenario === 'noise') {
+        fuseEl.textContent = '导通正常 (<0.5Ω)';
+        fuseEl.className = 'metric-value ok';
+        movEl.textContent = '高阻待命 (>10MΩ)';
+        movEl.className = 'metric-value ok';
+        noiseEl.textContent = emiEnabled ? '已被抑制 (-38 dB)' : '严重超标! (+18 dB)';
+        noiseEl.className = emiEnabled ? 'metric-value ok' : 'metric-value danger';
+        peakEl.textContent = emiEnabled ? '314 V' : '348 V (含毛刺)';
+        peakEl.className = emiEnabled ? 'metric-value' : 'metric-value warn';
+        narrEl.textContent = emiEnabled
+          ? '注入高频共模/差模噪声：黄色共模电感与 X/Y 安规电容将高频毛刺大幅衰减，保证输出给后级与回传电网的波形干净。'
+          : 'EMI 滤波失效（如 X/Y 电容开路或被短接）：高频开关噪声充斥市电输入线，会导致收音机/音频啸叫或认证测试不通过！';
+      } else {
+        fuseEl.textContent = '⚡ 瞬间熔断保护!';
+        fuseEl.className = 'metric-value danger';
+        movEl.textContent = '🔥 击穿钳位泄放!';
+        movEl.className = 'metric-value danger';
+        noiseEl.textContent = '瞬态尖峰 1200V→470V';
+        noiseEl.className = 'metric-value warn';
+        peakEl.textContent = '被钳位后断开 (0 V)';
+        peakEl.className = 'metric-value ok';
+        narrEl.textContent =
+          '模拟 1200V 雷击浪涌：蓝色压敏电阻 MOV 在纳秒级导通将尖峰钳位在 ~470V 以下，同时大电流使前端保险丝 F1 熔断，牺牲自己保住后级 ICE2A265 与大电容！';
+      }
+    }
+
+    function setScenario(next) {
+      scenario = next;
+      [btnNormal, btnNoise, btnSurge].forEach((b) => b && b.classList.remove('active'));
+      if (next === 'normal' && btnNormal) btnNormal.classList.add('active');
+      if (next === 'noise' && btnNoise) btnNoise.classList.add('active');
+      if (next === 'surge' && btnSurge) btnSurge.classList.add('active');
+      updateCards();
+    }
+
+    if (btnNormal) btnNormal.addEventListener('click', () => setScenario('normal'));
+    if (btnNoise) btnNoise.addEventListener('click', () => setScenario('noise'));
+    if (btnSurge) btnSurge.addEventListener('click', () => setScenario('surge'));
+    if (btnEmi) {
+      btnEmi.addEventListener('click', () => {
+        emiEnabled = !emiEnabled;
+        btnEmi.textContent = emiEnabled ? 'EMI 滤波器：已启用' : 'EMI 滤波器：已旁路失效';
+        btnEmi.classList.toggle('btn-danger', !emiEnabled);
+        updateCards();
+      });
+    }
+
+    function draw() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 45) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 45) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Center axis
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // Trace 1 (Amber): Raw AC input before EMI/MOV
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x < w; x++) {
+        const t = (x / w) * Math.PI * 4 + phase;
+        let yVal = Math.sin(t) * 72;
+        if (scenario === 'noise') {
+          yVal += Math.sin(t * 28) * 18 + Math.cos(t * 41) * 10;
+        } else if (scenario === 'surge') {
+          const spikePos = ((x + phase * 35) % 450);
+          if (spikePos > 195 && spikePos < 210) {
+            yVal -= (1 - Math.abs(spikePos - 202.5) / 7.5) * 115;
+          }
+        }
+        const py = h / 2 - yVal;
+        if (x === 0) ctx.moveTo(x, py);
+        else ctx.lineTo(x, py);
+      }
+      ctx.stroke();
+
+      // Trace 2 (Cyan): Filtered AC after EMI / MOV
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let x = 0; x < w; x++) {
+        const t = (x / w) * Math.PI * 4 + phase;
+        let yVal = Math.sin(t) * 72;
+        if (scenario === 'noise') {
+          const residual = emiEnabled ? 2.5 : 24;
+          yVal += Math.sin(t * 28) * residual;
+        } else if (scenario === 'surge') {
+          // Fuse trips halfway across screen!
+          if (x > w * 0.45) {
+            yVal = 0;
+          } else {
+            const spikePos = ((x + phase * 35) % 450);
+            if (spikePos > 195 && spikePos < 210) {
+              yVal = Math.max(-88, yVal - 40);
+            }
+          }
+        }
+        const py = h / 2 - yVal;
+        if (x === 0) ctx.moveTo(x, py);
+        else ctx.lineTo(x, py);
+      }
+      ctx.stroke();
+
+      // Labels
+      ctx.font = '12px monospace';
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText('CH1 黄色: 市电入口原始波形 (含干扰/浪涌)', 16, 22);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillText('CH2 青色: 经保险丝 + MOV + EMI 滤波后波形', 16, 42);
+
+      if (scenario === 'surge') {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('⚡ F1 熔断切断后续输入!', w * 0.47, h / 2 - 14);
+      }
+
+      phase += 0.045;
+      requestAnimationFrame(draw);
+    }
+
+    updateCards();
+    draw();
+  })();
+</script>

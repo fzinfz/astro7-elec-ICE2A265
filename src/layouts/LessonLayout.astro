@@ -1,0 +1,239 @@
+---
+import '../styles/global.css';
+import { LESSONS, type LessonItem } from '../data/curriculum';
+
+interface Props {
+  lessonId: string;
+  pageTitle?: string;
+}
+
+const { lessonId, pageTitle } = Astro.props;
+const currentIndex = LESSONS.findIndex((l) => l.id === lessonId);
+const current: LessonItem = LESSONS[currentIndex] ?? LESSONS[0];
+const prevLesson = currentIndex > 0 ? LESSONS[currentIndex - 1] : null;
+const nextLesson = currentIndex < LESSONS.length - 1 ? LESSONS[currentIndex + 1] : null;
+
+const zoneBadgeClass =
+  current.zone === 'hot'
+    ? 'badge-hot'
+    : current.zone === 'cold'
+    ? 'badge-cold'
+    : current.zone === 'isolation'
+    ? 'badge-iso'
+    : current.zone === 'practice'
+    ? 'badge-amber'
+    : 'badge-cyan';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{pageTitle ?? current.title} | 反激式开关电源维修学习实验室</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="展开课程目录">
+          ☰ 知识点目录
+        </button>
+        <a class="topbar-brand" href="/">
+          <span class="brand-icon" aria-hidden="true">⚡</span>
+          <span>
+            反激式开关电源维修实验室
+            <span class="brand-sub">ICE2A265 + MKB28-838 Flyback AC-DC 交互式图解教程</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="topbar-meta">
+        <span class="safety-pill" title="初级侧为热地高压区，次级侧为冷地低压区">
+          ⚠ 热地 310V 高压注意隔离
+        </span>
+        <span class="progress-pill">
+          学习进度 <strong id="globalProgressText" class="mono">0 / {LESSONS.length}</strong>
+        </span>
+      </div>
+    </header>
+
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebarNav" aria-label="技术知识点导航">
+        <div>
+          <p class="sidebar-heading">课程章节（每知识点 1 页）</p>
+          <nav class="nav-list">
+            {
+              LESSONS.map((lesson) => {
+                const isActive = lesson.id === current.id;
+                return (
+                  <a
+                    href={lesson.href}
+                    class:list={['nav-item', { active: isActive }]}
+                    data-lesson-nav={lesson.id}
+                  >
+                    <span class="nav-step-dot">
+                      {lesson.step === 0 ? '总' : lesson.step}
+                    </span>
+                    <div>
+                      <div class="nav-title">{lesson.shortTitle}</div>
+                      <div class="nav-zone">
+                        <span class={`zone-dot ${lesson.zone}`} />
+                        <span>{lesson.zoneLabel}</span>
+                      </div>
+                    </div>
+                  </a>
+                );
+              })
+            }
+          </nav>
+        </div>
+
+        <div class="sidebar-legend">
+          <h4>电路分区颜色图例</h4>
+          <div class="legend-row">
+            <span class="zone-dot hot" />
+            <span>初级高压热地（220VAC / 310VDC）</span>
+          </div>
+          <div class="legend-row">
+            <span class="zone-dot isolation" />
+            <span>电气隔离带（变压器 / 光耦 / Y电容）</span>
+          </div>
+          <div class="legend-row">
+            <span class="zone-dot cold" />
+            <span>次级低压冷地（5V / 12V / 24V）</span>
+          </div>
+          <div class="legend-row">
+            <span class="zone-dot practice" />
+            <span>实操测修与故障模拟</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content" data-current-lesson={current.id}>
+        <div class="page-header">
+          <div class="header-badges">
+            <span class={`badge ${zoneBadgeClass}`}>{current.zoneLabel}</span>
+            <span class="badge mono">{current.voltageHint}</span>
+            {
+              current.step > 0 && (
+                <span class="badge badge-cyan">知识点 {current.step} / {LESSONS.length - 1}</span>
+              )
+            }
+          </div>
+          <h1 class="page-title">{current.title}</h1>
+          <p class="page-subtitle">{current.subtitle}</p>
+        </div>
+
+        <slot />
+
+        <footer class="lesson-footer">
+          <button type="button" class="btn btn-emerald" id="markCompleteBtn">
+            ✓ 标记本页知识点已掌握
+          </button>
+
+          <div class="lesson-nav-links">
+            {
+              prevLesson && (
+                <a href={prevLesson.href} class="btn">
+                  ← 上一页：{prevLesson.shortTitle}
+                </a>
+              )
+            }
+            {
+              nextLesson && (
+                <a href={nextLesson.href} class="btn btn-primary">
+                  下一页：{nextLesson.shortTitle} →
+                </a>
+              )
+            }
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <script is:inline>
+      (function () {
+        const STORAGE_KEY = 'flyback_smps_completed_v1';
+        const total = 7;
+
+        function getCompleted() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : [];
+          } catch {
+            return [];
+          }
+        }
+
+        function saveCompleted(list) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+          } catch {}
+        }
+
+        function renderProgress() {
+          const completed = getCompleted();
+          const textEl = document.getElementById('globalProgressText');
+          if (textEl) {
+            textEl.textContent = completed.length + ' / ' + total;
+          }
+
+          document.querySelectorAll('[data-lesson-nav]').forEach((el) => {
+            const id = el.getAttribute('data-lesson-nav');
+            if (id && completed.includes(id)) {
+              el.classList.add('completed');
+            } else {
+              el.classList.remove('completed');
+            }
+          });
+
+          const mainEl = document.querySelector('[data-current-lesson]');
+          const currentId = mainEl ? mainEl.getAttribute('data-current-lesson') : null;
+          const btn = document.getElementById('markCompleteBtn');
+          if (btn && currentId) {
+            const done = completed.includes(currentId);
+            btn.textContent = done ? '★ 本页已掌握（点击取消）' : '✓ 标记本页知识点已掌握';
+            btn.classList.toggle('active', done);
+          }
+        }
+
+        const btn = document.getElementById('markCompleteBtn');
+        if (btn) {
+          btn.addEventListener('click', function () {
+            const mainEl = document.querySelector('[data-current-lesson]');
+            const currentId = mainEl ? mainEl.getAttribute('data-current-lesson') : null;
+            if (!currentId) return;
+            let completed = getCompleted();
+            if (completed.includes(currentId)) {
+              completed = completed.filter((x) => x !== currentId);
+            } else {
+              completed.push(currentId);
+            }
+            saveCompleted(completed);
+            renderProgress();
+          });
+        }
+
+        const menuBtn = document.getElementById('mobileMenuBtn');
+        const sidebar = document.getElementById('sidebarNav');
+        if (menuBtn && sidebar) {
+          menuBtn.addEventListener('click', function () {
+            sidebar.classList.toggle('open');
+          });
+        }
+
+        window.__markLessonCompleted = function (id) {
+          let completed = getCompleted();
+          if (!completed.includes(id)) {
+            completed.push(id);
+            saveCompleted(completed);
+            renderProgress();
+          }
+        };
+
+        renderProgress();
+      })();
+    </script>
+  </body>
+</html>

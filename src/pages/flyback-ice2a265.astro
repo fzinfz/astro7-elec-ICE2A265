@@ -1,0 +1,458 @@
+---
+import LessonLayout from '../layouts/LessonLayout.astro';
+import CorrectionCallout from '../components/CorrectionCallout.astro';
+import QuizCheck from '../components/QuizCheck.astro';
+---
+
+<LessonLayout lessonId="flyback">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔄</span>1. 反激变换本质：先储能、后释能的“耦合电感”</h2>
+      <span class="badge badge-hot">100kHz 高频开关核心</span>
+    </div>
+
+    <p style="color:var(--text-secondary);margin-top:0;">
+      反激变压器（本板型号 <code>MKB28-838</code>）本质上是一只带气隙的<strong>耦合储能电感</strong>，其初级与次级绕组采用<strong>同名端反相</strong>绕法，将能量传输拆成两个绝不同时发生输出的节拍：
+    </p>
+
+    <div class="grid-3">
+      <div class="card-sub" style="border-color:rgba(34,211,238,0.35);">
+        <h4 style="color:var(--accent-cyan);">节拍 A：导通储能（MOS ON）</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          ICE2A265 内部 650V CoolMOS 导通，<code>~310V</code> 加在初级绕组两端，初级电流线性上升，电能转化为磁芯气隙中的磁场能量；此时次级感应电压极性为“上负下正”，次级二极管<strong>反向截止</strong>，负载由输出电容维持。
+        </p>
+      </div>
+
+      <div class="card-sub" style="border-color:rgba(245,158,11,0.4);">
+        <h4 style="color:var(--accent-amber);">节拍 B：关断瞬间与 RCD 钳位</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          MOS 管骤然关断，初级漏感（未耦合到次级的杂散磁通）电流无法突变，会在 Drain 引脚激起高达数百伏的瞬态电压尖峰！<strong>RCD 吸收网络</strong>立即通过快恢复二极管把尖峰泄放到吸收电容并由电阻消耗，防止超过 650V 击穿芯片。
+        </p>
+      </div>
+
+      <div class="card-sub" style="border-color:rgba(16,185,129,0.4);">
+        <h4 style="color:var(--accent-emerald);">节拍 C：磁能释放（次级 + 辅助绕组）</h4>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0;">
+          关断后所有绕组感应电压极性反转：<strong>次级绕组</strong>使肖特基二极管导通，给输出端供电并充电；与此同时，<strong>初级辅助绕组（VCC 绕组）</strong>也同步整流，持续为 ICE2A265 的 7 脚提供 13–18V 工作电源！
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <CorrectionCallout
+    title="补全“辅助绕组”供电机制，修正 RCD 吸收对象与二极管选型"
+    wrongNote="原笔记仅提到“次级二极管导通释放给输出端”，未区分主磁通与漏感，也未说明芯片自供电来源。"
+  >
+    <ul style="margin:6px 0 0;padding-left:18px;">
+      <li>
+        <strong>启动与自供电：</strong>刚上电时 310V 通过几百 kΩ～兆欧级<strong>启动电阻</strong>给 7 脚 VCC 电容缓慢充电至 <code>13.5V</code>，芯片起振；起振后必须靠变压器<strong>辅助绕组</strong>接力供电，若辅助整流管或 VCC 小电容失效，VCC 跌破 <code>8.5V</code> 即停振，陷入“打嗝（Hiccup）”循环重启。
+      </li>
+      <li>
+        <strong>RCD 吸收的是“漏感尖峰”：</strong>RCD 中的二极管承受 100kHz 高频脉冲且需快速关断，必须是<strong>快恢复二极管（如 FR107 / UF4007）</strong>。维修时若误换为普通工频 <code>1N4007</code>，会因反向恢复太慢而严重发烫甚至瞬间炸管！
+      </li>
+    </ul>
+  </CorrectionCallout>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>⚡</span>交互实验 1：反激三阶段动态波形 & RCD 漏感吸收对比</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn active" id="flyRunBtn">▶ 自动连续波形</button>
+        <button type="button" class="btn" id="flyPhaseOnBtn">定格：导通储能</button>
+        <button type="button" class="btn" id="flyPhaseOffBtn">定格：关断释能</button>
+        <button type="button" class="btn btn-primary" id="rcdToggleBtn">RCD 吸收：正常接入</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-group">
+        <label>
+          <span>PWM 占空比 (D)</span>
+          <strong class="mono" id="dutyLabel">38%</strong>
+        </label>
+        <input type="range" id="dutySlider" min="15" max="68" value="38" step="1" />
+      </div>
+      <div class="control-group">
+        <label>
+          <span>初级漏感强度 (寄生电感)</span>
+          <strong class="mono" id="leakLabel">中等 (3%)</strong>
+        </label>
+        <input type="range" id="leakSlider" min="1" max="8" value="3" step="1" />
+      </div>
+    </div>
+
+    <div class="scope-screen">
+      <canvas id="flyScope" class="scope-canvas" width="900" height="300"></canvas>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-label">开关频率 (ICE2A265)</div>
+        <div class="metric-value">100 kHz</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">平台电压 (310V + 反射电压)</div>
+        <div class="metric-value">405 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Drain 尖峰最高电压 Vds_pk</div>
+        <div class="metric-value" id="vdsPeakVal">515 V</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">650V CoolMOS 安全余量</div>
+        <div class="metric-value ok" id="mosMarginVal">安全 (+135 V)</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lab-panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span>🔌</span>交互实验 2：ICE2A265 (DIP-8) 逐脚功能与实测电压查表仪</h2>
+      <span class="badge badge-cyan">点击芯片引脚查看维修诊断</span>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <div class="card-sub" style="display:flex;justify-content:center;padding:22px;">
+        <svg viewBox="0 0 340 240" width="100%" style="max-width:340px;">
+          <!-- IC Body -->
+          <rect x="95" y="25" width="150" height="190" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+          <path d="M 155 25 A 15 15 0 0 0 185 25" fill="#060b10" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="170" y="112" text-anchor="middle" fill="#e2e8f0" font-size="14" font-weight="800">ICE2A265</text>
+          <text x="170" y="132" text-anchor="middle" fill="#67e8f9" font-size="10.5">CoolSET-F2 · 650V</text>
+          <text x="170" y="148" text-anchor="middle" fill="#94a3b8" font-size="9.5">100kHz · DIP-8</text>
+
+          <!-- Left Pins 1-4 -->
+          <g class="ic-pin active" data-pin="1" style="cursor:pointer;">
+            <rect x="20" y="42" width="75" height="28" rx="4" fill="#172230" stroke="#38bdf8" />
+            <text x="57" y="60" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">1: SoftS</text>
+          </g>
+          <g class="ic-pin" data-pin="2" style="cursor:pointer;">
+            <rect x="20" y="84" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="57" y="102" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">2: FB</text>
+          </g>
+          <g class="ic-pin" data-pin="3" style="cursor:pointer;">
+            <rect x="20" y="126" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="57" y="144" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">3: Isense</text>
+          </g>
+          <g class="ic-pin" data-pin="4" style="cursor:pointer;">
+            <rect x="20" y="168" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="57" y="186" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">4: GND</text>
+          </g>
+
+          <!-- Right Pins 8-5 -->
+          <g class="ic-pin" data-pin="8" style="cursor:pointer;">
+            <rect x="245" y="42" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="282" y="60" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">8: N.C.</text>
+          </g>
+          <g class="ic-pin" data-pin="7" style="cursor:pointer;">
+            <rect x="245" y="84" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="282" y="102" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="700">7: VCC</text>
+          </g>
+          <g class="ic-pin" data-pin="6" style="cursor:pointer;">
+            <rect x="245" y="126" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="282" y="144" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">6: Drain</text>
+          </g>
+          <g class="ic-pin" data-pin="5" style="cursor:pointer;">
+            <rect x="245" y="168" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
+            <text x="282" y="186" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">5: Drain</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="card-sub" id="pinInspectorCard">
+        <div class="badge badge-cyan mono" id="pinNumBadge">Pin 1 · SoftS (软启动)</div>
+        <h3 id="pinTitle" style="margin:10px 0 6px;">1 脚：SoftS（软启动外接电容脚）</h3>
+        <div class="metric-box" style="margin-bottom:10px;">
+          <div class="metric-label">正常工作参考电压（对热地 4 脚 GND）</div>
+          <div class="metric-value" id="pinVoltage">约 4.0V – 4.5V DC</div>
+        </div>
+        <p id="pinDesc" style="font-size:13.5px;color:var(--text-secondary);margin:0 0 10px;">
+          外接一颗软启动电容到地。上电瞬间芯片内部电流源向其缓慢充电，逐步抬升峰值电流限值，避免变压器开机磁饱和及次级电流冲击。
+        </p>
+        <div style="font-size:13px;padding:10px;border-radius:6px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#fde68a;" id="pinFault">
+          <strong>维修要点：</strong>若软启动电容漏电拉低该脚电压，会导致芯片无法正常提升功率甚至带载熄火。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <QuizCheck
+    lessonId="flyback"
+    question="修复一块炸裂的 ICE2A265 开关电源板时，发现 RCD 吸收回路中的二极管也击穿了。以下哪种做法正确？"
+    options={[
+      { label: '手头没有快恢复二极管，用常见的 1N4007 普通整流管临时焊上去没区别', isCorrect: false },
+      { label: '直接把 RCD 吸收电容和二极管拆掉不装，电源照样能输出电压', isCorrect: false },
+      { label: '必须选用 FR107 / UF4007 等耐压 1000V 的快恢复二极管，同时检查吸收电阻与吸收电容是否变质', isCorrect: true },
+      { label: '用耐压 40V 的低压肖特基二极管替换，因为肖特基开关速度最快', isCorrect: false },
+    ]}
+    explanation="RCD 吸收回路工作在 100kHz 高频开关状态，且需要承受高于 400V 的反向高压，因此既不能用反向恢复极慢的工频 1N4007（会发热炸管），也不能用耐压过低的肖特基（会直接反击穿），必须用 FR107/UF4007 等高压快恢复二极管。"
+  />
+</LessonLayout>
+
+<style>
+  .ic-pin.active rect {
+    fill: rgba(34, 211, 238, 0.22);
+    stroke: #22d3ee;
+    stroke-width: 2;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    // 1. Flyback Waveform Lab
+    const canvas = document.getElementById('flyScope');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      const dutySlider = document.getElementById('dutySlider');
+      const leakSlider = document.getElementById('leakSlider');
+      const dutyLabel = document.getElementById('dutyLabel');
+      const leakLabel = document.getElementById('leakLabel');
+      const vdsPeakVal = document.getElementById('vdsPeakVal');
+      const mosMarginVal = document.getElementById('mosMarginVal');
+
+      const runBtn = document.getElementById('flyRunBtn');
+      const onBtn = document.getElementById('flyPhaseOnBtn');
+      const offBtn = document.getElementById('flyPhaseOffBtn');
+      const rcdBtn = document.getElementById('rcdToggleBtn');
+
+      let rcdEnabled = true;
+      let freezeMode = 'run'; // run | on | off
+      let scrollX = 0;
+
+      function setFreeze(mode) {
+        freezeMode = mode;
+        [runBtn, onBtn, offBtn].forEach((b) => b && b.classList.remove('active'));
+        if (mode === 'run' && runBtn) runBtn.classList.add('active');
+        if (mode === 'on' && onBtn) onBtn.classList.add('active');
+        if (mode === 'off' && offBtn) offBtn.classList.add('active');
+      }
+
+      if (runBtn) runBtn.addEventListener('click', () => setFreeze('run'));
+      if (onBtn) onBtn.addEventListener('click', () => setFreeze('on'));
+      if (offBtn) offBtn.addEventListener('click', () => setFreeze('off'));
+      if (rcdBtn) {
+        rcdBtn.addEventListener('click', () => {
+          rcdEnabled = !rcdEnabled;
+          rcdBtn.textContent = rcdEnabled ? 'RCD 吸收：正常接入' : 'RCD 吸收：已失效/开路!';
+          rcdBtn.classList.toggle('btn-danger', !rcdEnabled);
+          rcdBtn.classList.toggle('btn-primary', rcdEnabled);
+        });
+      }
+
+      function drawFlyback() {
+        const duty = Number(dutySlider.value) / 100;
+        const leak = Number(leakSlider.value);
+        dutyLabel.textContent = Math.round(duty * 100) + '%';
+        leakLabel.textContent = leak <= 2 ? '较小 (' + leak + '%)' : leak <= 5 ? '中等 (' + leak + '%)' : '偏大 (' + leak + '%)';
+
+        const vBus = 310;
+        const vReflected = 95;
+        const vPlateau = vBus + vReflected;
+        const spikeAdd = rcdEnabled ? 55 + leak * 18 : 185 + leak * 42;
+        const vPeak = vPlateau + spikeAdd;
+        const margin = 650 - vPeak;
+
+        vdsPeakVal.textContent = Math.round(vPeak) + ' V';
+        vdsPeakVal.className = vPeak >= 650 ? 'metric-value danger' : vPeak > 580 ? 'metric-value warn' : 'metric-value';
+        if (margin > 60) {
+          mosMarginVal.textContent = '安全 (+' + Math.round(margin) + ' V)';
+          mosMarginVal.className = 'metric-value ok';
+        } else if (margin > 0) {
+          mosMarginVal.textContent = '危险余量小 (+' + Math.round(margin) + ' V)';
+          mosMarginVal.className = 'metric-value warn';
+        } else {
+          mosMarginVal.textContent = '⚡ 超 650V 击穿炸管!';
+          mosMarginVal.className = 'metric-value danger';
+        }
+
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Grid
+        ctx.strokeStyle = 'rgba(34,211,238,0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 50) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 50) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // 650V Breakdown Limit Line
+        const mapVdsY = (v) => 170 - (v / 800) * 145;
+        const y650 = mapVdsY(650);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, y650);
+        ctx.lineTo(w, y650);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = '11px monospace';
+        ctx.fillText('650V CoolMOS 击穿红线', w - 165, y650 - 5);
+
+        const periodPx = 225;
+        const offset = freezeMode === 'run' ? scrollX : freezeMode === 'on' ? 30 : 120;
+
+        // Trace 1: Vds (Yellow/Red)
+        ctx.strokeStyle = vPeak >= 650 ? '#ef4444' : '#f59e0b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const u = ((x + offset) % periodPx) / periodPx; // 0..1
+          let vds = 0;
+          if (u < duty) {
+            vds = 2; // MOS ON
+          } else {
+            const offT = (u - duty) / (1 - duty); // 0..1
+            const spike = Math.exp(-offT * (rcdEnabled ? 18 : 11)) * spikeAdd * Math.cos(offT * (rcdEnabled ? 20 : 38));
+            if (offT < 0.78) {
+              vds = vPlateau + Math.max(-35, spike);
+            } else {
+              // DCM ringing toward 310V
+              const ringT = (offT - 0.78) / 0.22;
+              vds = vBus + Math.exp(-ringT * 3) * 85 * Math.cos(ringT * 18);
+            }
+          }
+          const y = mapVdsY(Math.max(0, vds));
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Trace 2: Primary Current Ip (Cyan) & Secondary Current Is (Emerald) on lower half
+        const baseY = 278;
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const u = ((x + offset) % periodPx) / periodPx;
+          let ip = 0;
+          if (u < duty) {
+            ip = (u / duty) * 65;
+          }
+          const y = baseY - ip;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const u = ((x + offset) % periodPx) / periodPx;
+          let is = 0;
+          if (u >= duty) {
+            const offT = (u - duty) / (1 - duty);
+            if (offT < 0.76) {
+              is = (1 - offT / 0.76) * 65;
+            }
+          }
+          const y = baseY - is;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        ctx.font = '12px monospace';
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText('CH1 漏极电压 Vds (含 310V + 反射电压 + 漏感尖峰)', 14, 20);
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillText('CH2 初级电流 Ip (导通上升储能)', 14, 198);
+        ctx.fillStyle = '#34d399';
+        ctx.fillText('CH3 次级电流 Is (关断下降释能)', 270, 198);
+
+        if (freezeMode === 'run') {
+          scrollX = (scrollX + 1.8) % periodPx;
+        }
+        requestAnimationFrame(drawFlyback);
+      }
+      drawFlyback();
+    }
+
+    // 2. ICE2A265 Pinout Inspector
+    const PIN_INFO = {
+      '1': {
+        badge: 'Pin 1 · SoftS (软启动)',
+        title: '1 脚：SoftS（软启动控制脚）',
+        volt: '约 4.0V – 4.5V DC',
+        desc: '外接一颗软启动电容到热地。上电瞬间芯片内部电流源向其缓慢充电，逐步抬升峰值电流限值，避免变压器开机磁饱和及次级电流冲击。',
+        fault: '维修要点：若软启动电容漏电或虚焊，会导致芯片无法正常提升功率甚至带载熄火。',
+      },
+      '2': {
+        badge: 'Pin 2 · FB (电压反馈)',
+        title: '2 脚：FB（闭环反馈输入脚）',
+        volt: '约 1.5V – 4.2V DC (随负载变化)',
+        desc: '内部自带上拉电流源，外部接光耦 PC817 的集电极。输出电压越高，光耦导通越强，把 FB 电压拉得越低，芯片据此减小占空比；轻载时 FB 电压降到阈值下，频率从 100kHz 降到最低 21.5kHz。',
+        fault: '维修要点：FB 脚对地击穿短路会导致完全无输出；光耦开路导致 FB 升至 5V+，引发输出过压保护！',
+      },
+      '3': {
+        badge: 'Pin 3 · Isense (电流采样)',
+        title: '3 脚：Isense（初级峰值电流检测 / CoolMOS 源极）',
+        volt: '工作时脉冲峰值 < 1.0V（平均几十 mV）',
+        desc: '外接一颗零点几欧～几欧的小阻值大功率采样电阻到热地。芯片通过检测该脚电压实现逐周期过流保护（OCP）。',
+        fault: '维修要点：芯片击穿炸裂时，极易连带烧断该脚下面的电流采样电阻（常呈阻值变大至数百欧或直接开路），换芯片必查此电阻！',
+      },
+      '4': {
+        badge: 'Pin 4 · GND (热地参考)',
+        title: '4 脚：GND（控制器信号地 / 初级热地）',
+        volt: '0V（热地基准，与 400V 大电容负极相连）',
+        desc: '芯片内部控制电路的参考地。测量初级 1/2/3/7 脚电压时，万用表黑表笔必须接在此热地参考点上。',
+        fault: '安全提示：该引脚带有市电整流电位，严禁与示波器普通地线夹直接连接！',
+      },
+      '5': {
+        badge: 'Pin 5/6 · Drain (650V CoolMOS 漏极)',
+        title: '5 & 6 脚：Drain（内置 650V MOS 管漏极，内部相连）',
+        volt: '310V 直流底压 + 100kHz 高频脉冲（勿用普通万用表测交流脉冲！）',
+        desc: '直接连接高频变压器初级绕组下端与 RCD 吸收网络。双脚并联以增强散热能力。',
+        fault: '维修要点：断电测 5/6 脚与 4 脚 GND（或 3 脚 Isense）之间电阻，若近乎 0Ω 则说明芯片内部 MOS 管已击穿！',
+      },
+      '6': {
+        badge: 'Pin 5/6 · Drain (650V CoolMOS 漏极)',
+        title: '5 & 6 脚：Drain（与 5 脚内部并联）',
+        volt: '310V 直流底压 + 高频脉冲',
+        desc: '与第 5 脚同为内置功率管漏极。在 PCB 上通常铺有较大铜皮辅助散热。',
+        fault: '维修要点：更换芯片后须先测量 Drain 对 GND 无短路，再串白炽灯上电验证。',
+      },
+      '7': {
+        badge: 'Pin 7 · VCC (芯片供电)',
+        title: '7 脚：VCC（控制器电源输入，UVLO 13.5V / 8.5V）',
+        volt: '正常稳态 13V – 20V DC；若在 9V–13V 跳变即“打嗝”',
+        desc: '上电时由 310V 经启动电阻充电至约 13.5V 开启工作；起振后由变压器辅助绕组整流供电，低于 8.5V 欠压保护关断。',
+        fault: '高频故障点：VCC 脚外接滤波小电解电容（常见 10μF–47μF/25V~50V）干涸失容，是电源“反复重启/有时能开有时不能开”的首要元凶！',
+      },
+      '8': {
+        badge: 'Pin 8 · N.C. (空脚隔离)',
+        title: '8 脚：N.C.（不连接 / 空脚）',
+        volt: '悬空（PCB 上通常留空增大爬电距离）',
+        desc: '位于高压 Drain（5/6脚）与低压 VCC（7脚）邻近区域，利用封装空脚增加高压隔离爬电距离。',
+        fault: '维修要点：PCB 板上该焊盘往往不连铜箔，切勿误以为是虚焊或断线。',
+      },
+    };
+
+    const pinNodes = document.querySelectorAll('.ic-pin');
+    const pinBadge = document.getElementById('pinNumBadge');
+    const pinTitle = document.getElementById('pinTitle');
+    const pinVoltage = document.getElementById('pinVoltage');
+    const pinDesc = document.getElementById('pinDesc');
+    const pinFault = document.getElementById('pinFault');
+
+    pinNodes.forEach((node) => {
+      node.addEventListener('click', () => {
+        const p = node.getAttribute('data-pin');
+        const info = p ? PIN_INFO[p] : null;
+        if (!info) return;
+        pinNodes.forEach((n) => n.classList.remove('active'));
+        node.classList.add('active');
+        if (pinBadge) pinBadge.textContent = info.badge;
+        if (pinTitle) pinTitle.textContent = info.title;
+        if (pinVoltage) pinVoltage.textContent = info.volt;
+        if (pinDesc) pinDesc.textContent = info.desc;
+        if (pinFault) pinFault.innerHTML = '<strong>维修要点：</strong>' + info.fault.replace('维修要点：', '').replace('高频故障点：', '').replace('安全提示：', '');
+      });
+    });
+  })();
+</script>

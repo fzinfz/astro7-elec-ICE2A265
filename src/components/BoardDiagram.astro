@@ -1,0 +1,352 @@
+---
+---
+
+<div class="lab-panel">
+  <div class="panel-header">
+    <h2 class="panel-title">
+      <span>🗺️</span>
+      交互式反激电源电路板图解 & 能量流向模拟
+    </h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary" id="toggleEnergyFlowBtn">
+        ▶ 播放能量流动画
+      </button>
+      <button type="button" class="btn" id="toggleIsolationBtn">
+        ⚡ 高亮热地/冷地隔离带
+      </button>
+    </div>
+  </div>
+
+  <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 14px;">
+    点击电路板上的任意功能区，查看实板器件识别、关键电压与常见故障，并可一键进入对应知识点专页学习。
+  </p>
+
+  <div class="board-layout">
+    <div class="board-svg-wrap">
+      <svg id="pcbMapSvg" viewBox="0 0 680 460" width="100%" aria-label="反激式开关电源板分区交互图">
+        <defs>
+          <pattern id="pcbGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(16,185,129,0.08)" stroke-width="1" />
+          </pattern>
+          <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill="#22d3ee" />
+          </marker>
+          <marker id="arrowViolet" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill="#a78bfa" />
+          </marker>
+        </defs>
+
+        <!-- PCB Board Base -->
+        <rect x="14" y="14" width="652" height="432" rx="16" fill="#0d261f" stroke="#1d5c48" stroke-width="2" />
+        <rect x="14" y="14" width="652" height="432" rx="16" fill="url(#pcbGrid)" />
+
+        <!-- Hot / Cold Background Shading -->
+        <rect x="24" y="24" width="632" height="238" rx="10" fill="rgba(239,68,68,0.05)" />
+        <rect x="24" y="274" width="632" height="162" rx="10" fill="rgba(16,185,129,0.06)" />
+
+        <!-- Isolation Slot / Creepage Barrier -->
+        <g id="isolationBarrierGroup">
+          <line x1="22" y1="268" x2="658" y2="268" stroke="#a78bfa" stroke-width="2.5" stroke-dasharray="8 6" />
+          <rect x="248" y="256" width="184" height="22" rx="11" fill="#1b1635" stroke="#a78bfa" stroke-width="1.2" />
+          <text x="340" y="271" text-anchor="middle" fill="#ddd6fe" font-size="11" font-weight="700">
+            安规隔离带（热地 ↑ / ↓ 冷地）
+          </text>
+        </g>
+
+        <!-- Zone 1: Input & EMI (Top) -->
+        <g class="pcb-zone active" data-zone="emi" style="cursor:pointer;">
+          <rect x="36" y="34" width="330" height="106" rx="10" fill="rgba(239,68,68,0.12)" stroke="#f87171" stroke-width="1.8" />
+          <text x="48" y="54" fill="#fca5a5" font-size="12.5" font-weight="700">1. 输入保护与 EMI 滤波区（220VAC）</text>
+          <!-- AC Terminal -->
+          <rect x="48" y="68" width="36" height="46" rx="4" fill="#1e293b" stroke="#94a3b8" />
+          <text x="66" y="88" text-anchor="middle" fill="#e2e8f0" font-size="10">L / N</text>
+          <text x="66" y="103" text-anchor="middle" fill="#fbbf24" font-size="9">220V</text>
+          <!-- Fuse -->
+          <rect x="96" y="76" width="44" height="16" rx="7" fill="#334155" stroke="#e2e8f0" />
+          <text x="118" y="87" text-anchor="middle" fill="#f8fafc" font-size="9">F1保险</text>
+          <!-- Blue MOV -->
+          <circle cx="164" cy="84" r="14" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="164" y="87" text-anchor="middle" fill="#fff" font-size="9">MOV</text>
+          <!-- Yellow Common Mode Choke -->
+          <circle cx="222" cy="86" r="24" fill="#ca8a04" stroke="#fde047" stroke-width="2" />
+          <circle cx="222" cy="86" r="10" fill="#0d261f" stroke="#fde047" stroke-width="1.5" />
+          <text x="222" y="124" text-anchor="middle" fill="#fde047" font-size="10">黄色共模电感</text>
+          <!-- X/Y Caps -->
+          <rect x="266" y="72" width="32" height="22" rx="3" fill="#eab308" stroke="#fef08a" />
+          <text x="282" y="86" text-anchor="middle" fill="#1e293b" font-size="9" font-weight="700">X电容</text>
+          <circle cx="326" cy="84" r="12" fill="#2563eb" stroke="#bfdbfe" />
+          <text x="326" y="87" text-anchor="middle" fill="#fff" font-size="8.5">Y/瓷片</text>
+        </g>
+
+        <!-- Zone 2: Rectifier & 310V HV Cap (Upper Right) -->
+        <g class="pcb-zone" data-zone="rectifier" style="cursor:pointer;">
+          <rect x="382" y="34" width="262" height="106" rx="10" fill="rgba(245,158,11,0.12)" stroke="#fbbf24" stroke-width="1.8" />
+          <text x="394" y="54" fill="#fde68a" font-size="12.5" font-weight="700">2. 桥式整流与高压滤波（~310VDC）</text>
+          <!-- 4-pin Bridge -->
+          <rect x="404" y="72" width="46" height="40" rx="4" fill="#0f172a" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="427" y="90" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700">整流桥</text>
+          <text x="427" y="103" text-anchor="middle" fill="#94a3b8" font-size="8.5">4脚 ~ + -</text>
+          <!-- Silver-top HV Capacitor -->
+          <circle cx="520" cy="92" r="30" fill="#1e293b" stroke="#cbd5e1" stroke-width="2" />
+          <circle cx="520" cy="92" r="22" fill="#94a3b8" stroke="#e2e8f0" />
+          <text x="520" y="90" text-anchor="middle" fill="#0f172a" font-size="9.5" font-weight="800">400V+</text>
+          <text x="520" y="102" text-anchor="middle" fill="#0f172a" font-size="8.5" font-weight="700">大电解</text>
+          <!-- Voltage badge -->
+          <rect x="564" y="76" width="66" height="30" rx="5" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" />
+          <text x="597" y="95" text-anchor="middle" fill="#fcd34d" font-size="11" font-weight="700">~310VDC</text>
+        </g>
+
+        <!-- Zone 3: Flyback Core (Middle) -->
+        <g class="pcb-zone" data-zone="flyback" style="cursor:pointer;">
+          <rect x="36" y="154" width="440" height="100" rx="10" fill="rgba(239,68,68,0.10)" stroke="#fb923c" stroke-width="1.8" />
+          <text x="48" y="174" fill="#fdba74" font-size="12.5" font-weight="700">3. 高频反激核心（ICE2A265 + 变压器 + RCD 吸收）</text>
+          <!-- ICE2A265 DIP-8 -->
+          <rect x="58" y="190" width="88" height="44" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" />
+          <text x="102" y="210" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700">ICE2A265</text>
+          <text x="102" y="224" text-anchor="middle" fill="#94a3b8" font-size="9">DIP-8 100kHz</text>
+          <!-- RCD Clamp -->
+          <rect x="166" y="192" width="84" height="40" rx="6" fill="#1e293b" stroke="#f59e0b" />
+          <text x="208" y="210" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">RCD 吸收</text>
+          <text x="208" y="223" text-anchor="middle" fill="#cbd5e1" font-size="8.5">R + C + 快恢复</text>
+          <!-- MKB28-838 Transformer (straddling near barrier) -->
+          <rect x="274" y="182" width="134" height="62" rx="6" fill="#ca8a04" stroke="#fef08a" stroke-width="2" />
+          <rect x="290" y="190" width="102" height="46" rx="3" fill="#eab308" stroke="#713f12" />
+          <text x="341" y="211" text-anchor="middle" fill="#1c1917" font-size="11" font-weight="800">MKB28-838</text>
+          <text x="341" y="226" text-anchor="middle" fill="#422006" font-size="9" font-weight="700">黄色高频变压器</text>
+          <!-- Aux VCC Cap -->
+          <circle cx="442" cy="212" r="18" fill="#1e293b" stroke="#60a5fa" stroke-width="1.5" />
+          <text x="442" y="210" text-anchor="middle" fill="#93c5fd" font-size="8.5" font-weight="700">VCC</text>
+          <text x="442" y="221" text-anchor="middle" fill="#93c5fd" font-size="8">辅助电容</text>
+        </g>
+
+        <!-- Zone 5: Feedback Across Isolation (Middle Right) -->
+        <g class="pcb-zone" data-zone="feedback" style="cursor:pointer;">
+          <rect x="492" y="154" width="152" height="176" rx="10" fill="rgba(167,139,250,0.13)" stroke="#a78bfa" stroke-width="1.8" />
+          <text x="568" y="175" text-anchor="middle" fill="#ddd6fe" font-size="12" font-weight="700">5. 反馈稳压环路</text>
+          <!-- Optocoupler straddling barrier -->
+          <rect x="524" y="228" width="88" height="44" rx="5" fill="#0f172a" stroke="#c4b5fd" stroke-width="1.8" />
+          <text x="568" y="248" text-anchor="middle" fill="#e9d5ff" font-size="10.5" font-weight="700">光耦 PC817</text>
+          <text x="568" y="262" text-anchor="middle" fill="#a78bfa" font-size="8.5">跨隔离传回 FB</text>
+          <!-- TL431 on cold side -->
+          <rect x="528" y="286" width="80" height="32" rx="5" fill="#1e293b" stroke="#34d399" />
+          <text x="568" y="306" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-weight="700">TL431 (2.5V)</text>
+          <!-- Blue Y cap icon -->
+          <circle cx="568" cy="202" r="14" fill="#2563eb" stroke="#bfdbfe" />
+          <text x="568" y="205" text-anchor="middle" fill="#fff" font-size="8.5">Y电容</text>
+        </g>
+
+        <!-- Zone 4: Secondary Rectification & CLC Filter (Bottom) -->
+        <g class="pcb-zone" data-zone="secondary" style="cursor:pointer;">
+          <rect x="36" y="290" width="440" height="134" rx="10" fill="rgba(16,185,129,0.12)" stroke="#34d399" stroke-width="1.8" />
+          <text x="48" y="310" fill="#6ee7b7" font-size="12.5" font-weight="700">4. 次级整流与 CLC 滤波区（低压冷地输出）</text>
+          <!-- Black Heatsink + Schottky -->
+          <rect x="56" y="326" width="112" height="46" rx="4" fill="#090d12" stroke="#64748b" stroke-width="1.6" />
+          <text x="112" y="346" text-anchor="middle" fill="#f1f5f9" font-size="10.5" font-weight="700">黑色散热片</text>
+          <text x="112" y="361" text-anchor="middle" fill="#34d399" font-size="9">肖特基二极管</text>
+          <!-- Filter Caps + Inductor -->
+          <circle cx="204" cy="350" r="18" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="204" y="353" text-anchor="middle" fill="#fff" font-size="9">C1</text>
+          <rect x="236" y="334" width="48" height="32" rx="6" fill="#0f172a" stroke="#22d3ee" />
+          <text x="260" y="353" text-anchor="middle" fill="#67e8f9" font-size="9.5">电感 L</text>
+          <circle cx="314" cy="350" r="18" fill="#0f172a" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="314" y="353" text-anchor="middle" fill="#e2e8f0" font-size="9">C2</text>
+          <!-- White DC Output Socket -->
+          <rect x="356" y="328" width="100" height="44" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="406" y="348" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="800">白色 DC 输出</text>
+          <text x="406" y="362" text-anchor="middle" fill="#334155" font-size="9">5V / 12V / 24V</text>
+          <text x="256" y="405" text-anchor="middle" fill="#9fb0c4" font-size="11">
+            高频脉冲 → 肖特基低损耗整流 → CLC π 型滤波 → 平滑直流输出
+          </text>
+        </g>
+
+        <!-- Energy Flow Path Overlay -->
+        <g id="energyFlowPaths" opacity="0.25">
+          <path class="flow-line" d="M 366 86 L 398 86" stroke="#22d3ee" stroke-width="3" fill="none" marker-end="url(#arrowCyan)" stroke-dasharray="6 4" />
+          <path class="flow-line" d="M 520 124 L 520 144 L 112 144 L 112 186" stroke="#22d3ee" stroke-width="3" fill="none" marker-end="url(#arrowCyan)" stroke-dasharray="6 4" />
+          <path class="flow-line" d="M 341 246 L 341 284 L 112 284 L 112 322" stroke="#22d3ee" stroke-width="3" fill="none" marker-end="url(#arrowCyan)" stroke-dasharray="6 4" />
+          <path class="flow-line" d="M 456 350 L 568 350 L 568 320" stroke="#a78bfa" stroke-width="2.5" fill="none" marker-end="url(#arrowViolet)" stroke-dasharray="5 4" />
+          <path class="flow-line" d="M 522 246 L 478 246 L 478 260 L 102 260 L 102 238" stroke="#a78bfa" stroke-width="2.5" fill="none" marker-end="url(#arrowViolet)" stroke-dasharray="5 4" />
+        </g>
+      </svg>
+    </div>
+
+    <div class="zone-detail-card" id="zoneDetailCard">
+      <div class="badge badge-hot" id="detailZoneBadge">初级高压输入区 · 220VAC</div>
+      <h3 id="detailTitle" style="margin:10px 0 8px;font-size:19px;">1. 输入保护与 EMI 滤波</h3>
+      <p id="detailDesc" style="color:var(--text-secondary);font-size:14px;margin:0 0 12px;">
+        位于电路板上方电源入口处。市电依次经过保险丝（过流保护）、压敏电阻 MOV（防雷击高压尖峰）、共模电感与 X/Y 安规电容，双向抑制电网与开关电源之间的高频电磁干扰。
+      </p>
+      <div class="card-sub" style="margin-bottom:14px;">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">关键实板器件</div>
+        <div id="detailParts" style="font-size:13.5px;font-weight:600;color:var(--text-primary);">
+          保险丝 F1 · 蓝色压敏电阻 · 黄色共模电感 · X/Y 安规电容
+        </div>
+      </div>
+      <div class="card-sub" style="margin-bottom:16px;border-color:rgba(245,158,11,0.35);">
+        <div style="font-size:12px;color:#fbbf24;margin-bottom:4px;">典型维修切入点</div>
+        <div id="detailRepair" style="font-size:13px;color:var(--text-secondary);">
+          保险丝发黑炸断时，严禁直接换新上电！须同步检测压敏电阻是否击穿炸裂、整流桥是否短路。
+        </div>
+      </div>
+      <a id="detailLink" href="/emi-protection" class="btn btn-primary" style="width:100%;">
+        进入该知识点专页学习与实验 →
+      </a>
+    </div>
+  </div>
+</div>
+
+<style>
+  .board-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(270px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .board-svg-wrap {
+    background: #071310;
+    border: 1px solid #1e3a32;
+    border-radius: 12px;
+    padding: 8px;
+  }
+
+  .pcb-zone rect:first-child {
+    transition: all 0.16s ease;
+  }
+
+  .pcb-zone:hover rect:first-child,
+  .pcb-zone.active rect:first-child {
+    filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.35));
+    stroke-width: 2.8;
+  }
+
+  .zone-detail-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+
+  @keyframes flowDash {
+    to {
+      stroke-dashoffset: -20;
+    }
+  }
+
+  .flow-animating .flow-line {
+    animation: flowDash 0.7s linear infinite;
+  }
+
+  @media (max-width: 960px) {
+    .board-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    const ZONE_DATA = {
+      emi: {
+        badge: '初级高压输入区 · 220VAC',
+        badgeClass: 'badge badge-hot',
+        title: '1. 输入保护与 EMI 滤波',
+        desc: '位于电路板上方电源入口处。市电先经过保险丝，再并联压敏电阻（防雷击高压尖峰），随后由黄色双绕组共模电感与 X/Y 安规电容组成双向 EMI 滤波器。',
+        parts: '保险丝 F1 · 蓝色压敏电阻 MOV · NTC · 黄色磁环共模电感 · X/Y 安规电容',
+        repair: '保险丝熔断发黑时，先排查 MOV 与整流桥是否短路；小瓷片若跨接初/次级则属 Y 安规电容，不能用普通瓷片代换。',
+        href: '/emi-protection',
+      },
+      rectifier: {
+        badge: '初级高压直流区 · ~310VDC',
+        badgeClass: 'badge badge-hot',
+        title: '2. 全波桥式整流与 310V 高压滤波',
+        desc: '黑色 4 脚整流桥将 220VAC 全波整流为脉动直流，再经银顶 400V+ 大电解电容储能平滑，得到约 310VDC 高压直流母线（空载因保持峰值而略高）。',
+        parts: '4脚黑色整流桥 BD1 · 400V/450V 大容量铝电解电容',
+        repair: '电容鼓包失容会导致带载输出电压跌落或不起振；断电后电容仍存 300V+ 残余高压，测量前必须通过水泥电阻安全放电！',
+        href: '/rectifier-filter',
+      },
+      flyback: {
+        badge: '初级高频开关区 · 100kHz',
+        badgeClass: 'badge badge-hot',
+        title: '3. 高频反激变换（ICE2A265 + 变压器 + RCD）',
+        desc: 'ICE2A265（DIP-8，内置 650V CoolMOS）导通时，MKB28-838 初级储能；关断时次级与 VCC 辅助绕组同时释能；RCD 网络吸收初级漏感尖峰防止 MOS 击穿。',
+        parts: 'ICE2A265 芯片 · MKB28-838 高频变压器 · RCD 吸收（快恢复二极管）· VCC 辅助电容',
+        repair: 'VCC 电容干涸或辅助绕组整流管坏会引发“打嗝重启”；RCD 二极管误用普通 1N4007 会导致芯片瞬间炸裂。',
+        href: '/flyback-ice2a265',
+      },
+      secondary: {
+        badge: '次级低压冷地 · 5V/12V/24V',
+        badgeClass: 'badge badge-cold',
+        title: '4. 次级整流（肖特基）与 CLC 滤波',
+        desc: '黑色散热片上的肖特基二极管具备极低正向压降（0.3~0.5V）与超快关断特性，专用于低压大电流整流；随后经电容-电感-电容（CLC π型）滤波输出平滑直流。',
+        parts: '散热片肖特基二极管 · 蓝/黑高频低阻电解电容 · 小型滤波电感 · 白色 DC 插座',
+        repair: '注意纠偏：肖特基≠快恢复！次级电解电容长期高温最易鼓包（ESR 升高），表现为带载重启、输出纹波大。',
+        href: '/secondary-rectification',
+      },
+      feedback: {
+        badge: '跨隔离反馈区 · 光耦隔离',
+        badgeClass: 'badge badge-iso',
+        title: '5. TL431 + 光耦闭环反馈与保护',
+        desc: 'TL431 实时采样输出电压与 2.5V 基准比较，驱动 PC817 光耦跨越隔离带控制 ICE2A265 的 FB 引脚（电压越低占空比越小），轻载时芯片自动降频至 ≥21.5kHz 省电且无啸叫。',
+        parts: 'TL431 精密基准源 · PC817 光耦 · 精密分压电阻 · Y 安规电容',
+        repair: '光耦或 TL431 开路会导致 FB 被内部拉高、占空比失控从而输出过压；可用冷地万用表测 TL431 参考极是否稳定在 2.50V。',
+        href: '/feedback-regulation',
+      },
+    };
+
+    const svg = document.getElementById('pcbMapSvg');
+    const zones = svg ? svg.querySelectorAll('.pcb-zone') : [];
+    const badgeEl = document.getElementById('detailZoneBadge');
+    const titleEl = document.getElementById('detailTitle');
+    const descEl = document.getElementById('detailDesc');
+    const partsEl = document.getElementById('detailParts');
+    const repairEl = document.getElementById('detailRepair');
+    const linkEl = document.getElementById('detailLink');
+
+    zones.forEach((z) => {
+      z.addEventListener('click', function () {
+        const key = z.getAttribute('data-zone');
+        const data = key ? ZONE_DATA[key] : null;
+        if (!data) return;
+        zones.forEach((x) => x.classList.remove('active'));
+        z.classList.add('active');
+        if (badgeEl) {
+          badgeEl.className = data.badgeClass;
+          badgeEl.textContent = data.badge;
+        }
+        if (titleEl) titleEl.textContent = data.title;
+        if (descEl) descEl.textContent = data.desc;
+        if (partsEl) partsEl.textContent = data.parts;
+        if (repairEl) repairEl.textContent = data.repair;
+        if (linkEl) linkEl.setAttribute('href', data.href);
+      });
+    });
+
+    const flowBtn = document.getElementById('toggleEnergyFlowBtn');
+    const flowGroup = document.getElementById('energyFlowPaths');
+    let flowing = false;
+    if (flowBtn && flowGroup && svg) {
+      flowBtn.addEventListener('click', function () {
+        flowing = !flowing;
+        flowGroup.setAttribute('opacity', flowing ? '1' : '0.25');
+        svg.classList.toggle('flow-animating', flowing);
+        flowBtn.textContent = flowing ? '⏸ 暂停能量流动画' : '▶ 播放能量流动画';
+      });
+    }
+
+    const isoBtn = document.getElementById('toggleIsolationBtn');
+    const isoGroup = document.getElementById('isolationBarrierGroup');
+    let isoHigh = false;
+    if (isoBtn && isoGroup) {
+      isoBtn.addEventListener('click', function () {
+        isoHigh = !isoHigh;
+        const line = isoGroup.querySelector('line');
+        if (line) {
+          line.setAttribute('stroke-width', isoHigh ? '5' : '2.5');
+          line.setAttribute('stroke', isoHigh ? '#f43f5e' : '#a78bfa');
+        }
+        isoBtn.classList.toggle('active', isoHigh);
+      });
+    }
+  })();
+</script>
