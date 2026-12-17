@@ -136,13 +136,13 @@ import QuizCheck from '../components/QuizCheck.astro';
           </g>
           <g class="ic-pin" data-pin="4" style="cursor:pointer;">
             <rect x="20" y="168" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
-            <text x="57" y="186" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">4: GND</text>
+            <text x="57" y="186" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">4: Drain</text>
           </g>
 
           <!-- Right Pins 8-5 -->
           <g class="ic-pin" data-pin="8" style="cursor:pointer;">
             <rect x="245" y="42" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
-            <text x="282" y="60" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">8: N.C.</text>
+            <text x="282" y="60" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">8: GND</text>
           </g>
           <g class="ic-pin" data-pin="7" style="cursor:pointer;">
             <rect x="245" y="84" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
@@ -150,7 +150,7 @@ import QuizCheck from '../components/QuizCheck.astro';
           </g>
           <g class="ic-pin" data-pin="6" style="cursor:pointer;">
             <rect x="245" y="126" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
-            <text x="282" y="144" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">6: Drain</text>
+            <text x="282" y="144" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">6: N.C.</text>
           </g>
           <g class="ic-pin" data-pin="5" style="cursor:pointer;">
             <rect x="245" y="168" width="75" height="28" rx="4" fill="#172230" stroke="#64748b" />
@@ -163,7 +163,7 @@ import QuizCheck from '../components/QuizCheck.astro';
         <div class="badge badge-cyan mono" id="pinNumBadge">Pin 1 · SoftS (软启动)</div>
         <h3 id="pinTitle" style="margin:10px 0 6px;">1 脚：SoftS（软启动外接电容脚）</h3>
         <div class="metric-box" style="margin-bottom:10px;">
-          <div class="metric-label">正常工作参考电压（对热地 4 脚 GND）</div>
+          <div class="metric-label">正常工作参考电压（对热地 8 脚 GND）</div>
           <div class="metric-value" id="pinVoltage">约 4.0V – 4.5V DC</div>
         </div>
         <p id="pinDesc" style="font-size:13.5px;color:var(--text-secondary);margin:0 0 10px;">
@@ -397,39 +397,39 @@ import QuizCheck from '../components/QuizCheck.astro';
         fault: '维修要点：芯片击穿炸裂时，极易连带烧断该脚下面的电流采样电阻（常呈阻值变大至数百欧或直接开路），换芯片必查此电阻！',
       },
       '4': {
-        badge: 'Pin 4 · GND (热地参考)',
-        title: '4 脚：GND（控制器信号地 / 初级热地）',
-        volt: '0V（热地基准，与 400V 大电容负极相连）',
-        desc: '芯片内部控制电路的参考地。测量初级 1/2/3/7 脚电压时，万用表黑表笔必须接在此热地参考点上。',
-        fault: '安全提示：该引脚带有市电整流电位，严禁与示波器普通地线夹直接连接！',
+        badge: 'Pin 4 · Drain (650V CoolMOS 漏极)',
+        title: '4 脚：Drain（内置 650V MOS 管漏极，与 5 脚内部相连）',
+        volt: '310V 直流底压 + 100kHz 高频脉冲（勿用普通万用表测交流脉冲！）',
+        desc: '直接连接高频变压器初级绕组下端与 RCD 吸收网络。4/5 双脚并联以增强载流与散热能力。',
+        fault: '维修要点：断电测 4/5 脚与 8 脚 GND（或 3 脚 Isense）之间电阻，若近乎 0Ω 则说明芯片内部 MOS 管已击穿！',
       },
       '5': {
-        badge: 'Pin 5/6 · Drain (650V CoolMOS 漏极)',
-        title: '5 & 6 脚：Drain（内置 650V MOS 管漏极，内部相连）',
-        volt: '310V 直流底压 + 100kHz 高频脉冲（勿用普通万用表测交流脉冲！）',
-        desc: '直接连接高频变压器初级绕组下端与 RCD 吸收网络。双脚并联以增强散热能力。',
-        fault: '维修要点：断电测 5/6 脚与 4 脚 GND（或 3 脚 Isense）之间电阻，若近乎 0Ω 则说明芯片内部 MOS 管已击穿！',
+        badge: 'Pin 5 · Drain (650V CoolMOS 漏极)',
+        title: '5 脚：Drain（与 4 脚内部并联）',
+        volt: '310V 直流底压 + 高频脉冲',
+        desc: '与第 4 脚同为内置功率管漏极。在 PCB 上通常铺有较大铜皮辅助散热，紧邻 6 脚空脚以保证高压绝缘距离。',
+        fault: '维修要点：更换芯片后须先测量 4/5 脚 Drain 对 8 脚 GND 无短路，再串白炽灯上电验证。',
       },
       '6': {
-        badge: 'Pin 5/6 · Drain (650V CoolMOS 漏极)',
-        title: '5 & 6 脚：Drain（与 5 脚内部并联）',
-        volt: '310V 直流底压 + 高频脉冲',
-        desc: '与第 5 脚同为内置功率管漏极。在 PCB 上通常铺有较大铜皮辅助散热。',
-        fault: '维修要点：更换芯片后须先测量 Drain 对 GND 无短路，再串白炽灯上电验证。',
+        badge: 'Pin 6 · N.C. (空脚隔离)',
+        title: '6 脚：N.C.（不连接 / 空脚）',
+        volt: '悬空（PG-DIP-8-6 封装中常省略引脚或留空增大爬电距离）',
+        desc: '位于高压 Drain（4/5 脚）与低压 VCC（7 脚）之间，利用空脚增加高压隔离爬电距离，防止高压打火击穿到低压供电脚。',
+        fault: '维修要点：实物芯片该位置可能是缺脚（实际只引出 7 根引脚）或 PCB 焊盘悬空，切勿误以为断脚或虚焊！',
       },
       '7': {
         badge: 'Pin 7 · VCC (芯片供电)',
         title: '7 脚：VCC（控制器电源输入，UVLO 13.5V / 8.5V）',
-        volt: '正常稳态 13V – 20V DC；若在 9V–13V 跳变即“打嗝”',
+        volt: '正常稳态 13V – 20V DC；若在 8.5V–13.5V 跳变即“打嗝”',
         desc: '上电时由 310V 经启动电阻充电至约 13.5V 开启工作；起振后由变压器辅助绕组整流供电，低于 8.5V 欠压保护关断。',
         fault: '高频故障点：VCC 脚外接滤波小电解电容（常见 10μF–47μF/25V~50V）干涸失容，是电源“反复重启/有时能开有时不能开”的首要元凶！',
       },
       '8': {
-        badge: 'Pin 8 · N.C. (空脚隔离)',
-        title: '8 脚：N.C.（不连接 / 空脚）',
-        volt: '悬空（PCB 上通常留空增大爬电距离）',
-        desc: '位于高压 Drain（5/6脚）与低压 VCC（7脚）邻近区域，利用封装空脚增加高压隔离爬电距离。',
-        fault: '维修要点：PCB 板上该焊盘往往不连铜箔，切勿误以为是虚焊或断线。',
+        badge: 'Pin 8 · GND (热地参考)',
+        title: '8 脚：GND（控制器信号地 / 初级热地）',
+        volt: '0V（热地基准，与 400V 大电容负极相连）',
+        desc: '芯片内部控制电路的参考地。测量初级 1(SoftS)、2(FB)、3(Isense)、7(VCC) 脚电压时，万用表黑表笔必须接在此热地参考点上。',
+        fault: '安全提示：该引脚带有市电整流电位，严禁与示波器普通地线夹直接连接！',
       },
     };
 

@@ -24,7 +24,7 @@ import QuizCheck from '../components/QuizCheck.astro';
       <div class="card-sub">
         <h4>第二步：静态电阻 / 二极管档排短</h4>
         <ul style="padding-left:18px;margin:0;font-size:13.5px;color:var(--text-secondary);">
-          <li>测整流桥 4 脚、ICE2A265 第 5/6 脚（Drain）对 4 脚（GND）是否短路。</li>
+          <li>测整流桥 4 脚、ICE2A265 第 4/5 脚（Drain）对 8 脚（GND）是否短路。</li>
           <li>测第 3 脚（Isense）采样电阻阻值是否变大或开路。</li>
           <li>测次级肖特基二极管两脚是否击穿短路。</li>
           <li><strong>注意：</strong>必须彻底排除短路，才能进入上电！</li>
@@ -101,7 +101,7 @@ import QuizCheck from '../components/QuizCheck.astro';
           <button type="button" class="btn" data-tp="f1">🔴 F1 保险丝两端</button>
           <button type="button" class="btn" data-tp="mov">🔴 MOV 压敏电阻</button>
           <button type="button" class="btn" data-tp="c310">🔴 400V 大电容 (310V)</button>
-          <button type="button" class="btn" data-tp="drain">🔴 ICE2A265 Drain 对地</button>
+          <button type="button" class="btn" data-tp="drain">🔴 ICE2A265 4/5脚 Drain 对地</button>
           <button type="button" class="btn" data-tp="isense">🔴 Isense 采样电阻</button>
           <button type="button" class="btn" data-tp="vcc">🔴 ICE2A265 7脚 VCC</button>
           <button type="button" class="btn" data-tp="rcd">🔴 RCD 吸收二极管</button>
@@ -165,7 +165,7 @@ import QuizCheck from '../components/QuizCheck.astro';
           f1: { ohm: 'OL (无穷大，已炸断)', diode: 'OL', dc: '0 V (前端已断)', note: '玻璃管发黑炸断，强烈提示后级有硬短路。' },
           mov: { ohm: '> 10 MΩ (正常)', diode: 'OL', dc: '0 V', note: '压敏电阻完好未击穿。' },
           c310: { ohm: '4.5 Ω (红黑正反均很低!)', diode: '0.004 V', dc: '0 V (无法建立)', note: '400V 大电容两端阻值异常低，说明并联在母线上的开关级短路。' },
-          drain: { ohm: '0.2 Ω ⚡ 严重短路!', diode: '0.001 V ⚡', dc: '0 V', note: '实锤！ICE2A265 第 5/6 脚 Drain 与第 4 脚 GND 之间已完全击穿短路。' },
+          drain: { ohm: '0.2 Ω ⚡ 严重短路!', diode: '0.001 V ⚡', dc: '0 V', note: '实锤！ICE2A265 第 4/5 脚 Drain 与第 8 脚 GND 之间已完全击穿短路。' },
           isense: { ohm: 'OL (已烧断开路!)', diode: 'OL', dc: '0 V', note: '大电流击穿 MOS 时顺带烧断了 3 脚对地的电流采样电阻，换芯片时漏查此电阻会导致新芯片不起振！' },
           vcc: { ohm: '120 Ω (偏低)', diode: '0.32 V', dc: '0 V', note: '芯片内部损毁波及 VCC 引脚。' },
           rcd: { ohm: '正常单向导通', diode: '0.54 V / OL', dc: '0 V', note: 'RCD 回路基本完好，建议更换芯片前再复测电阻电容值。' },
@@ -282,7 +282,7 @@ import QuizCheck from '../components/QuizCheck.astro';
       f1: { name: 'F1 保险丝两端', zone: 'hot' },
       mov: { name: '蓝色压敏电阻 MOV', zone: 'hot' },
       c310: { name: '400V 大电解电容 (+ / -)', zone: 'hot' },
-      drain: { name: 'ICE2A265 5/6脚 Drain 对热地', zone: 'hot' },
+      drain: { name: 'ICE2A265 4/5脚 Drain 对热地 (8脚 GND)', zone: 'hot' },
       isense: { name: 'ICE2A265 3脚 Isense 采样电阻', zone: 'hot' },
       vcc: { name: 'ICE2A265 7脚 VCC 供电脚', zone: 'hot' },
       rcd: { name: 'RCD 吸收快恢复二极管', zone: 'hot' },
